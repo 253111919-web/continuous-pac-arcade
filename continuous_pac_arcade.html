@@ -1,0 +1,2323 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Continuous Pac-Arcade | Present, Past & Future Continuous</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: 'Press Start 2P' (Retro Arcade) & 'Plus Jakarta Sans' (Clean Bilingual UI) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Press+Start+2P&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            pixel: ['"Press Start 2P"', 'monospace'],
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            voidBlack: '#000000',
+            arcadePanel: '#0a0b16',
+            arcadeSurface: '#12152b',
+            cobaltWall: '#2428b8',
+            cobaltBright: '#383ee0',
+            pacYellow: '#ffd400',
+            amberDot: '#e86c1a',
+            cherryRed: '#d92b2b',
+            ghostRed: '#e03c28',
+            ghostGreen: '#22b563',
+            ghostOrange: '#e8831e',
+            ghostPink: '#e8569c',
+            ghostScared: '#3b6ef5',
+            arcadeText: '#f5f7ff',
+            arcadeMuted: '#9aa3c7',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Pure black arcade canvas styling inspired by classic Pac-Man cabinets */
+    body {
+      background-color: #000000;
+      color: #f5f7ff;
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(36, 40, 184, 0.16) 0%, transparent 55%),
+        linear-gradient(to bottom, #000000, #05060e);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .pixel-box {
+      box-shadow:
+        0 0 0 2px #383ee0,
+        0 6px 0 0 #14165c,
+        0 14px 28px rgba(0, 0, 0, 0.85);
+    }
+
+    .pixel-btn {
+      box-shadow: 0 3px 0 0 #14165c;
+      transition: transform 0.09s ease, box-shadow 0.09s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .pixel-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 0 0 #383ee0;
+    }
+
+    .pixel-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 0 #14165c;
+    }
+
+    .pixel-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    /* Subtle CRT scanline texture over canvas wrapper */
+    .arcade-crt::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0.025) 0px,
+        rgba(255, 255, 255, 0.025) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+    }
+
+    /* Custom volume slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      background: #1a1d42;
+      border: 1px solid #383ee0;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      background: #ffd400;
+      border: 2px solid #000000;
+      margin-top: -5px;
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.96) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-pop-in {
+      animation: popIn 0.2s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+    }
+
+    /* Giant Pac-Man screen-shatter impact shake */
+    @keyframes screenShatterShake {
+      0% { transform: translate(0, 0) rotate(0deg); }
+      14% { transform: translate(-11px, 7px) rotate(-0.8deg); }
+      28% { transform: translate(11px, -8px) rotate(0.8deg); }
+      42% { transform: translate(-8px, -6px) rotate(-0.5deg); }
+      58% { transform: translate(8px, 6px) rotate(0.5deg); }
+      75% { transform: translate(-4px, 3px) rotate(-0.2deg); }
+      100% { transform: translate(0, 0) rotate(0deg); }
+    }
+    .shatter-shake {
+      animation: screenShatterShake 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes giantPacChomp {
+      0% { transform: scale(0.55) rotate(-14deg); opacity: 0; }
+      35% { transform: scale(1.06) rotate(4deg); opacity: 1; }
+      68% { transform: scale(0.98) rotate(-3deg); opacity: 1; }
+      100% { transform: scale(1.04) rotate(0deg); opacity: 1; }
+    }
+    .giant-pac-anim {
+      animation: giantPacChomp 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes shatterFlashPulse {
+      0% { opacity: 0.9; }
+      100% { opacity: 0; }
+    }
+    .shatter-flash {
+      animation: shatterFlashPulse 0.45s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="font-sans text-arcadeText bg-voidBlack flex flex-col min-h-screen select-none">
+
+  <!-- TOP ARCADE HEADER: TITLE, ITINERARY SELECTOR, GRAMMAR COMPENDIUM & AUDIO -->
+  <header class="w-full border-b-2 border-cobaltWall bg-black/95 backdrop-blur-xs sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <!-- Brand + Mini Pac Sprite -->
+      <button onclick="requestReturnHome()" class="flex items-center gap-2.5 text-left focus:outline-none group">
+        <svg class="w-7 h-7 sm:w-8 sm:h-8 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 12 L21.5 6.8 A10 10 0 1 0 21.5 17.2 Z" fill="#ffd400"/>
+          <circle cx="13" cy="6.8" r="1.7" fill="#000000"/>
+        </svg>
+        <div>
+          <h1 class="font-pixel text-[11px] sm:text-sm text-pacYellow tracking-tight group-hover:brightness-110">
+            CONTINUOUS PAC-ARCADE
+          </h1>
+          <p class="text-[11px] font-medium text-arcadeMuted">
+            Present · Past · Future Continuous · English / Español
+          </p>
+        </div>
+      </button>
+
+      <!-- Itinerary Switcher, Grammar Compendium Button, Audio & Volume -->
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="sr-only" for="headerItinerarySelect">Itinerary / Itinerario</label>
+        <select id="headerItinerarySelect" onchange="handleHeaderItineraryChange(this.value)"
+          class="bg-arcadePanel text-arcadeText border-2 border-cobaltBright rounded px-2.5 py-1.5 text-xs font-bold focus:outline-none focus:border-pacYellow">
+          <option value="present">1. Present Continuous</option>
+          <option value="past">2. Past Continuous</option>
+          <option value="future">3. Future Continuous</option>
+          <option value="mixed" selected>4. Mixed Master Practice</option>
+        </select>
+
+        <button onclick="openCompendiumModal()"
+          class="pixel-btn bg-arcadeSurface hover:bg-cobaltWall/40 text-pacYellow border-2 border-cobaltBright rounded px-2.5 py-1.5 font-pixel text-[9px] sm:text-[10px]">
+          COMPENDIUM / COMPENDIO
+        </button>
+
+        <button id="sfxMuteBtn" onclick="ArcadeAudio.toggleMute()" aria-label="Mute or Unmute Sound Effects"
+          class="pixel-btn bg-arcadePanel hover:bg-arcadeSurface text-arcadeText border-2 border-cobaltWall rounded px-2 py-1.5 font-pixel text-[9px]">
+          SFX: ON
+        </button>
+
+        <div class="flex items-center gap-2 bg-arcadePanel border-2 border-cobaltWall px-2.5 py-1 rounded">
+          <button id="musicBtn" onclick="ArcadeAudio.toggleMusic()"
+            class="flex items-center gap-1.5 text-xs font-bold text-arcadeText hover:text-pacYellow focus:outline-none">
+            <span id="musicIndicator" class="inline-block w-2.5 h-2.5 bg-ghostRed border border-black"></span>
+            <span class="font-pixel text-[9px]">BGM</span>
+            <span id="musicStateLabel" class="text-[10px] font-bold uppercase px-1.5 py-0.5 bg-arcadeSurface border border-cobaltBright">OFF</span>
+          </button>
+
+          <div class="flex items-center gap-1.5 pl-2 border-l border-cobaltWall/60">
+            <span class="text-[10px] font-bold text-arcadeMuted hidden sm:inline">VOL</span>
+            <input id="volumeRange" type="range" min="0" max="1" step="0.05" value="0.4"
+              oninput="ArcadeAudio.setVolume(this.value)" aria-label="Volume / Volumen" class="w-14 sm:w-20" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="flex-grow w-full max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col justify-center">
+
+    <!-- ========================================================= -->
+    <!-- SCREEN 1: ITINERARY SELECTOR & GRAMMAR COMPENDIUM PREVIEW -->
+    <!-- ========================================================= -->
+    <section id="startScreen" class="space-y-5 animate-pop-in">
+      <!-- Hero Banner with Classic Arcade Character Strip -->
+      <div class="bg-arcadePanel border-2 border-cobaltBright pixel-box rounded-lg p-5 sm:p-7 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-cobaltWall/50">
+          <div class="flex items-center gap-3 sm:gap-4" aria-hidden="true">
+            <!-- Pac-Man -->
+            <svg class="w-8 h-8" viewBox="0 0 24 24">
+              <path d="M12 12 L21.5 6.5 A10 10 0 1 0 21.5 17.5 Z" fill="#ffd400"/>
+              <circle cx="13" cy="6.5" r="1.7" fill="#000000"/>
+            </svg>
+            <!-- Red Ghost -->
+            <svg class="w-7 h-7" viewBox="0 0 20 22">
+              <path d="M2 10 A8 8 0 0 1 18 10 V20 L15.3 18 L12.6 20 L10 18 L7.3 20 L4.6 18 L2 20 Z" fill="#e03c28"/>
+              <circle cx="7" cy="9" r="2.3" fill="#ffffff"/><circle cx="13" cy="9" r="2.3" fill="#ffffff"/>
+              <circle cx="7.6" cy="9.2" r="1.1" fill="#000000"/><circle cx="12.4" cy="9.2" r="1.1" fill="#000000"/>
+            </svg>
+            <!-- Green Ghost -->
+            <svg class="w-7 h-7" viewBox="0 0 20 22">
+              <path d="M2 10 A8 8 0 0 1 18 10 V20 L15.3 18 L12.6 20 L10 18 L7.3 20 L4.6 18 L2 20 Z" fill="#22b563"/>
+              <circle cx="7" cy="9" r="2.3" fill="#ffffff"/><circle cx="13" cy="9" r="2.3" fill="#ffffff"/>
+              <circle cx="7.6" cy="9.2" r="1.1" fill="#000000"/><circle cx="12.4" cy="9.2" r="1.1" fill="#000000"/>
+            </svg>
+            <!-- Orange Ghost -->
+            <svg class="w-7 h-7" viewBox="0 0 20 22">
+              <path d="M2 10 A8 8 0 0 1 18 10 V20 L15.3 18 L12.6 20 L10 18 L7.3 20 L4.6 18 L2 20 Z" fill="#e8831e"/>
+              <circle cx="7" cy="9" r="2.3" fill="#ffffff"/><circle cx="13" cy="9" r="2.3" fill="#ffffff"/>
+              <circle cx="7.6" cy="9.2" r="1.1" fill="#000000"/><circle cx="12.4" cy="9.2" r="1.1" fill="#000000"/>
+            </svg>
+            <!-- Pink Ghost -->
+            <svg class="w-7 h-7" viewBox="0 0 20 22">
+              <path d="M2 10 A8 8 0 0 1 18 10 V20 L15.3 18 L12.6 20 L10 18 L7.3 20 L4.6 18 L2 20 Z" fill="#e8569c"/>
+              <circle cx="7" cy="9" r="2.3" fill="#ffffff"/><circle cx="13" cy="9" r="2.3" fill="#ffffff"/>
+              <circle cx="7.6" cy="9.2" r="1.1" fill="#000000"/><circle cx="12.4" cy="9.2" r="1.1" fill="#000000"/>
+            </svg>
+            <!-- Red/White Capsule -->
+            <svg class="w-6 h-6" viewBox="0 0 20 20">
+              <rect x="3" y="7" width="7" height="6" rx="3" fill="#d92b2b"/>
+              <rect x="10" y="7" width="7" height="6" rx="3" fill="#ffffff"/>
+            </svg>
+            <!-- Twin Cherries -->
+            <svg class="w-7 h-7" viewBox="0 0 24 24">
+              <path d="M12 11 C12 6 16 4 18 3 M12 11 C10 7 7 5 6 4" stroke="#22b563" stroke-width="2" fill="none"/>
+              <circle cx="7.5" cy="16.5" r="4" fill="#d92b2b"/><circle cx="16.5" cy="17.5" r="4" fill="#d92b2b"/>
+            </svg>
+          </div>
+          <span class="font-pixel text-[9px] text-pacYellow">5 LIVES · CATCH THE ANSWER ORB</span>
+        </div>
+
+        <div class="max-w-3xl space-y-2.5">
+          <h2 class="font-pixel text-base sm:text-xl md:text-2xl text-arcadeText leading-snug">
+            NAVIGATE THE MAZE & CATCH THE RIGHT ANSWER!
+          </h2>
+          <p class="text-sm text-arcadeMuted leading-relaxed">
+            <strong class="text-arcadeText">ES:</strong> Cada oración coloca 4 orbes de respuesta (<strong>A, B, C, D</strong>) dentro del laberinto. Guía a Pac-Man para atrapar el orbe correcto y evita los orbes incorrectos y los fantasmas. Comienzas con <strong>5 vidas (5 ❤️)</strong>.
+            <span class="block mt-1">
+              <strong class="text-arcadeText">EN:</strong> Each sentence places 4 answer orbs (<strong>A, B, C, D</strong>) inside the maze. Guide Pac-Man to catch the right answer orb while avoiding wrong answer orbs and ghosts. You start with <strong>5 lives (5 ❤️)</strong>.
+            </span>
+          </p>
+        </div>
+      </div>
+
+      <!-- 4 Practice Itineraries Selector -->
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="font-pixel text-xs text-pacYellow">
+            CHOOSE PRACTICE ITINERARY / ELIGE TU ITINERARIO
+          </h3>
+          <span class="text-xs font-semibold text-arcadeMuted">5 ❤️ Lives · Strategic Maze Pursuit</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <!-- Itinerary 1: Present Continuous -->
+          <button onclick="startItinerary('present')" class="pixel-btn text-left bg-arcadePanel hover:bg-arcadeSurface border-2 border-cobaltBright rounded-lg p-4 flex flex-col justify-between gap-3">
+            <div>
+              <span class="inline-block font-pixel text-[9px] px-2 py-0.5 bg-ghostGreen text-black font-bold mb-2">
+                ITINERARY 1 · NOW
+              </span>
+              <h4 class="font-pixel text-xs sm:text-sm text-arcadeText leading-relaxed">
+                Present Continuous
+              </h4>
+              <p class="text-xs text-arcadeMuted mt-1.5">
+                <strong class="text-arcadeText">ES:</strong> Acciones en progreso ahora y planes cercanos.<br>
+                <strong class="text-arcadeText">EN:</strong> Actions in progress now & near plans.
+              </p>
+            </div>
+            <span class="font-pixel text-[10px] text-ghostGreen">▶ START / INICIAR</span>
+          </button>
+
+          <!-- Itinerary 2: Past Continuous -->
+          <button onclick="startItinerary('past')" class="pixel-btn text-left bg-arcadePanel hover:bg-arcadeSurface border-2 border-cobaltBright rounded-lg p-4 flex flex-col justify-between gap-3">
+            <div>
+              <span class="inline-block font-pixel text-[9px] px-2 py-0.5 bg-ghostRed text-white mb-2">
+                ITINERARY 2 · PAST
+              </span>
+              <h4 class="font-pixel text-xs sm:text-sm text-arcadeText leading-relaxed">
+                Past Continuous
+              </h4>
+              <p class="text-xs text-arcadeMuted mt-1.5">
+                <strong class="text-arcadeText">ES:</strong> Acciones en curso en el pasado, When y While.<br>
+                <strong class="text-arcadeText">EN:</strong> Ongoing past actions, When & While.
+              </p>
+            </div>
+            <span class="font-pixel text-[10px] text-ghostRed">▶ START / INICIAR</span>
+          </button>
+
+          <!-- Itinerary 3: Future Continuous -->
+          <button onclick="startItinerary('future')" class="pixel-btn text-left bg-arcadePanel hover:bg-arcadeSurface border-2 border-cobaltBright rounded-lg p-4 flex flex-col justify-between gap-3">
+            <div>
+              <span class="inline-block font-pixel text-[9px] px-2 py-0.5 bg-ghostOrange text-black font-bold mb-2">
+                ITINERARY 3 · FUTURE
+              </span>
+              <h4 class="font-pixel text-xs sm:text-sm text-arcadeText leading-relaxed">
+                Future Continuous
+              </h4>
+              <p class="text-xs text-arcadeMuted mt-1.5">
+                <strong class="text-arcadeText">ES:</strong> Acciones en progreso en un momento futuro.<br>
+                <strong class="text-arcadeText">EN:</strong> Actions in progress at a future moment.
+              </p>
+            </div>
+            <span class="font-pixel text-[10px] text-ghostOrange">▶ START / INICIAR</span>
+          </button>
+
+          <!-- Itinerary 4: All Tenses Mix -->
+          <button onclick="startItinerary('mixed')" class="pixel-btn text-left bg-arcadePanel hover:bg-arcadeSurface border-2 border-cobaltBright rounded-lg p-4 flex flex-col justify-between gap-3">
+            <div>
+              <span class="inline-block font-pixel text-[9px] px-2 py-0.5 bg-pacYellow text-black font-bold mb-2">
+                ITINERARY 4 · ALL TENSES
+              </span>
+              <h4 class="font-pixel text-xs sm:text-sm text-arcadeText leading-relaxed">
+                All Tenses Mix
+              </h4>
+              <p class="text-xs text-arcadeMuted mt-1.5">
+                <strong class="text-arcadeText">ES:</strong> Mezcla completa de los tres tiempos continuos.<br>
+                <strong class="text-arcadeText">EN:</strong> Full mix of all three continuous tenses.
+              </p>
+            </div>
+            <span class="font-pixel text-[10px] text-pacYellow">▶ START / INICIAR</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Inline Grammar Compendium Card on Start Screen -->
+      <div class="bg-arcadePanel border-2 border-cobaltWall rounded-lg p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-cobaltWall/60 pb-2">
+          <h3 class="font-pixel text-[10px] sm:text-xs text-pacYellow">
+            GRAMMAR COMPENDIUM / COMPENDIO DE ESTRUCTURAS GRAMATICALES
+          </h3>
+          <button onclick="openCompendiumModal()" class="text-xs font-bold text-ghostGreen hover:underline">
+            Full Compendium View / Ver Compendio Completo ↗
+          </button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="bg-black border border-cobaltWall rounded p-3.5 space-y-1">
+            <div class="font-pixel text-[10px] text-ghostGreen">PRESENT CONTINUOUS</div>
+            <p class="text-xs font-bold text-arcadeText">+ Subject + am/is/are + verb-ing</p>
+            <p class="text-xs text-arcadeMuted">- Subject + am not / isn't / aren't + verb-ing</p>
+            <p class="text-xs text-arcadeMuted">? Am/Is/Are + subject + verb-ing?</p>
+            <p class="text-xs text-arcadeText pt-1">"She is reading now." · <span class="text-arcadeMuted">Ella está leyendo ahora.</span></p>
+          </div>
+          <div class="bg-black border border-cobaltWall rounded p-3.5 space-y-1">
+            <div class="font-pixel text-[10px] text-ghostRed">PAST CONTINUOUS</div>
+            <p class="text-xs font-bold text-arcadeText">+ Subject + was/were + verb-ing</p>
+            <p class="text-xs text-arcadeMuted">- Subject + wasn't / weren't + verb-ing</p>
+            <p class="text-xs text-arcadeMuted">? Was/Were + subject + verb-ing?</p>
+            <p class="text-xs text-arcadeText pt-1">"We were walking when it rained." · <span class="text-arcadeMuted">Caminábamos cuando llovió.</span></p>
+          </div>
+          <div class="bg-black border border-cobaltWall rounded p-3.5 space-y-1">
+            <div class="font-pixel text-[10px] text-ghostOrange">FUTURE CONTINUOUS</div>
+            <p class="text-xs font-bold text-arcadeText">+ Subject + will be + verb-ing</p>
+            <p class="text-xs text-arcadeMuted">- Subject + won't be + verb-ing</p>
+            <p class="text-xs text-arcadeMuted">? Will + subject + be + verb-ing?</p>
+            <p class="text-xs text-arcadeText pt-1">"I will be flying tomorrow." · <span class="text-arcadeMuted">Estaré volando mañana.</span></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SCREEN 2: ACTIVE PAC-MAN CATCH-THE-ANSWER GAMEPLAY         -->
+    <!-- ========================================================= -->
+    <section id="gameScreen" class="hidden space-y-3.5">
+      <!-- Top Arcade Status Bar: Sprites, Itinerary, Score, Round, 5 Lives -->
+      <div class="bg-arcadePanel border-2 border-cobaltBright rounded-lg px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 pixel-box">
+        <!-- Left: Pac + 4 Ghosts + Capsule + Cherry Sprites -->
+        <div class="flex items-center gap-2 sm:gap-2.5" aria-hidden="true">
+          <svg class="w-6 h-6 sm:w-7 sm:h-7" viewBox="0 0 24 24">
+            <path d="M12 12 L21.5 6.5 A10 10 0 1 0 21.5 17.5 Z" fill="#ffd400"/>
+            <circle cx="13" cy="6.5" r="1.7" fill="#000000"/>
+          </svg>
+          <svg class="w-5 h-6" viewBox="0 0 20 22">
+            <path d="M2 10 A8 8 0 0 1 18 10 V20 L15.3 18 L12.6 20 L10 18 L7.3 20 L4.6 18 L2 20 Z" fill="#e03c28"/>
+            <circle cx="7" cy="9" r="2.2" fill="#ffffff"/><circle cx="13" cy="9" r="2.2" fill="#ffffff"/>
+            <circle cx="7.5" cy="9.2" r="1.1" fill="#000000"/><circle cx="12.5" cy="9.2" r="1.1" fill="#000000"/>
+          </svg>
+          <svg class="w-5 h-6" viewBox="0 0 20 22">
+            <path d="M2 10 A8 8 0 0 1 18 10 V20 L15.3 18 L12.6 20 L10 18 L7.3 20 L4.6 18 L2 20 Z" fill="#22b563"/>
+            <circle cx="7" cy="9" r="2.2" fill="#ffffff"/><circle cx="13" cy="9" r="2.2" fill="#ffffff"/>
+            <circle cx="7.5" cy="9.2" r="1.1" fill="#000000"/><circle cx="12.5" cy="9.2" r="1.1" fill="#000000"/>
+          </svg>
+          <svg class="w-5 h-6" viewBox="0 0 20 22">
+            <path d="M2 10 A8 8 0 0 1 18 10 V20 L15.3 18 L12.6 20 L10 18 L7.3 20 L4.6 18 L2 20 Z" fill="#e8831e"/>
+            <circle cx="7" cy="9" r="2.2" fill="#ffffff"/><circle cx="13" cy="9" r="2.2" fill="#ffffff"/>
+            <circle cx="7.5" cy="9.2" r="1.1" fill="#000000"/><circle cx="12.5" cy="9.2" r="1.1" fill="#000000"/>
+          </svg>
+          <svg class="w-5 h-6" viewBox="0 0 20 22">
+            <path d="M2 10 A8 8 0 0 1 18 10 V20 L15.3 18 L12.6 20 L10 18 L7.3 20 L4.6 18 L2 20 Z" fill="#e8569c"/>
+            <circle cx="7" cy="9" r="2.2" fill="#ffffff"/><circle cx="13" cy="9" r="2.2" fill="#ffffff"/>
+            <circle cx="7.5" cy="9.2" r="1.1" fill="#000000"/><circle cx="12.5" cy="9.2" r="1.1" fill="#000000"/>
+          </svg>
+          <svg class="hidden sm:block w-5 h-5" viewBox="0 0 20 20">
+            <rect x="2" y="7" width="8" height="6" rx="3" fill="#d92b2b"/>
+            <rect x="10" y="7" width="8" height="6" rx="3" fill="#ffffff"/>
+          </svg>
+          <svg class="hidden sm:block w-6 h-6" viewBox="0 0 24 24">
+            <path d="M12 11 C12 6 16 4 18 3 M12 11 C10 7 7 5 6 4" stroke="#22b563" stroke-width="2" fill="none"/>
+            <circle cx="7.5" cy="16.5" r="3.8" fill="#d92b2b"/><circle cx="16.5" cy="17.5" r="3.8" fill="#d92b2b"/>
+          </svg>
+        </div>
+
+        <!-- Score, Round, 5 Lives & Buttons -->
+        <div class="flex flex-wrap items-center gap-3 sm:gap-5">
+          <div>
+            <span class="block font-pixel text-[8px] text-arcadeMuted">SCORE</span>
+            <span id="hudScore" class="font-pixel text-xs sm:text-sm text-pacYellow">0000</span>
+          </div>
+          <div>
+            <span class="block font-pixel text-[8px] text-arcadeMuted">ROUND</span>
+            <span id="hudRound" class="font-pixel text-xs sm:text-sm text-arcadeText">1</span>
+          </div>
+          <div>
+            <span class="block font-pixel text-[8px] text-arcadeMuted">LIVES (5 ❤️)</span>
+            <div id="hudLives" class="flex items-center gap-0.5 sm:gap-1 mt-0.5 text-xs sm:text-sm" aria-label="5 Lives"></div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="pauseBtn" onclick="togglePauseGame()" class="pixel-btn bg-arcadeSurface hover:bg-cobaltWall/40 text-arcadeText border-2 border-cobaltBright rounded px-2.5 py-1.5 font-pixel text-[9px]">
+              PAUSE
+            </button>
+            <button onclick="requestReturnHome()" class="pixel-btn bg-black hover:bg-arcadeSurface text-arcadeMuted hover:text-arcadeText border-2 border-cobaltWall rounded px-2.5 py-1.5 font-pixel text-[9px]">
+              MENU
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Maze + Answer Orbs Legend & Status Panel -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <!-- Single-Side Fixed Question & Answer Panel on Left -->
+        <aside id="singleSideQAPanel" class="lg:col-span-6 lg:sticky lg:top-24 bg-arcadePanel border-2 border-cobaltBright rounded-lg p-4 sm:p-5 pixel-box space-y-3.5 shrink-0">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-cobaltWall/60">
+            <div class="flex items-center gap-2">
+              <span class="font-pixel text-[9px] px-2 py-0.5 bg-pacYellow text-black font-bold">
+                QUESTION &amp; ANSWERS
+              </span>
+              <span id="activeTenseBadge" class="font-pixel text-[9px] text-ghostGreen">
+                PRESENT CONTINUOUS
+              </span>
+            </div>
+
+            <!-- Per-Question Timer & +10s TIME Boost -->
+            <div class="flex items-center gap-2">
+              <span id="questionTimerDisplay" class="font-pixel text-[10px] px-2 py-1 bg-black border border-cobaltBright text-pacYellow">
+                35s
+              </span>
+              <button type="button" onclick="addBonusTime()"
+                class="pixel-btn bg-arcadeSurface hover:bg-cobaltWall/40 text-ghostGreen border border-cobaltBright rounded px-2 py-1 font-pixel text-[9px]">
+                +10s TIME
+              </button>
+            </div>
+          </div>
+
+          <!-- Timer Progress Bar -->
+          <div class="w-full h-2 bg-black border border-cobaltWall/80 overflow-hidden">
+            <div id="questionTimerBar" class="h-full bg-pacYellow transition-all duration-200" style="width: 100%;"></div>
+          </div>
+
+          <!-- Active Prompt + Spanish Meaning Hint Toggle -->
+          <div class="bg-black border border-cobaltWall rounded p-3.5 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-pixel text-[8px] text-arcadeMuted uppercase">COMPLETE THE SENTENCE / COMPLETA</span>
+              <button type="button" onclick="toggleSpanishMeaningHint()" id="meaningHintBtn"
+                class="pixel-btn bg-arcadeSurface hover:bg-cobaltWall/40 text-pacYellow border border-cobaltBright rounded px-2 py-0.5 text-[11px] font-bold">
+                ES Clue: SHOW / VER PISTA
+              </button>
+            </div>
+            <p id="targetSentenceDisplay" class="font-sans text-base sm:text-lg font-extrabold text-arcadeText leading-snug">
+              Loading sentence...
+            </p>
+            <p id="spanishMeaningHintText" class="hidden text-xs sm:text-sm text-ghostOrange font-semibold bg-arcadePanel border border-cobaltWall/60 rounded px-2.5 py-1.5">
+              <!-- Spanish meaning hint -->
+            </p>
+          </div>
+
+          <!-- All Four Answer Cards (A, B, C, D) Fixed in One Place -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-pixel text-[8px] text-pacYellow">4 ANSWER CHOICES (A · B · C · D)</span>
+              <span class="text-[11px] font-bold text-arcadeMuted">Catch orb or tap card</span>
+            </div>
+            <div id="answerOrbsLegend" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <!-- Populated dynamically with A, B, C, D orbs -->
+            </div>
+          </div>
+
+          <!-- Latest Bilingual Feedback Box Inside Fixed Panel -->
+          <div id="liveFeedbackCard" class="bg-black border-2 border-cobaltWall rounded-lg p-3 space-y-1">
+            <div id="liveFeedbackTitle" class="font-pixel text-[9px] text-pacYellow">
+              MISSION / MISIÓN
+            </div>
+            <p id="liveFeedbackEn" class="text-xs font-semibold text-arcadeText">
+              Catch the orb with the right verb form for the blank!
+            </p>
+            <p id="liveFeedbackEs" class="text-xs text-arcadeMuted">
+              ¡Atrapa el orbe con la forma verbal correcta para el espacio en blanco!
+            </p>
+          </div>
+        </aside>
+
+        <!-- Pure Black Maze Canvas on Right -->
+        <div class="lg:col-span-6 flex flex-col items-center">
+          <div class="relative w-full max-w-[500px] aspect-[19/21] bg-voidBlack border-2 border-cobaltBright rounded overflow-hidden pixel-box arcade-crt">
+            <canvas id="mazeCanvas" class="w-full h-full block"></canvas>
+
+            <!-- Paused Overlay -->
+            <div id="pauseOverlay" class="hidden absolute inset-0 bg-black/85 backdrop-blur-xs flex flex-col items-center justify-center p-4 text-center space-y-4">
+              <p class="font-pixel text-sm sm:text-base text-pacYellow">PAUSED / PAUSA</p>
+              <p class="text-xs text-arcadeMuted max-w-xs">
+                <strong class="text-arcadeText">ES:</strong> Usa flechas, WASD o el D-Pad para atrapar el orbe correcto.<br>
+                <strong class="text-arcadeText">EN:</strong> Use Arrow keys, WASD, or the D-Pad to catch the right orb.
+              </p>
+              <button onclick="togglePauseGame()" class="pixel-btn bg-pacYellow text-black border-2 border-black rounded px-5 py-2.5 font-pixel text-xs">
+                RESUME / CONTINUAR
+              </button>
+            </div>
+          </div>
+
+          <!-- Mobile / Touch / Mouse D-Pad Controls + Quick Arcade Legend -->
+          <div class="mt-3.5 w-full max-w-[500px] space-y-3">
+            <div class="flex flex-col items-center gap-1.5">
+              <button type="button" onpointerdown="setDesiredDirection(0, -1)" aria-label="Up / Arriba"
+                class="pixel-btn w-12 h-11 bg-arcadePanel text-pacYellow border-2 border-cobaltBright rounded font-pixel text-xs flex items-center justify-center">
+                ▲
+              </button>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onpointerdown="setDesiredDirection(-1, 0)" aria-label="Left / Izquierda"
+                  class="pixel-btn w-12 h-11 bg-arcadePanel text-pacYellow border-2 border-cobaltBright rounded font-pixel text-xs flex items-center justify-center">
+                  ◀
+                </button>
+                <button type="button" onpointerdown="setDesiredDirection(0, 1)" aria-label="Down / Abajo"
+                  class="pixel-btn w-12 h-11 bg-arcadePanel text-pacYellow border-2 border-cobaltBright rounded font-pixel text-xs flex items-center justify-center">
+                  ▼
+                </button>
+                <button type="button" onpointerdown="setDesiredDirection(1, 0)" aria-label="Right / Derecha"
+                  class="pixel-btn w-12 h-11 bg-arcadePanel text-pacYellow border-2 border-cobaltBright rounded font-pixel text-xs flex items-center justify-center">
+                  ▶
+                </button>
+              </div>
+            </div>
+
+            <div class="bg-arcadePanel border-2 border-cobaltWall rounded-lg p-3 grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] text-arcadeMuted">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-amberDot inline-block shrink-0"></span>
+                <span><strong class="text-arcadeText">Dot (+20):</strong> Maze pts</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="w-4 h-2.5 rounded-full bg-gradient-to-r from-cherryRed to-white inline-block shrink-0"></span>
+                <span><strong class="text-arcadeText">Capsule (+100):</strong> Slows/scares</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-t-sm bg-ghostRed inline-block shrink-0"></span>
+                <span><strong class="text-arcadeText">Wrong/Ghost:</strong> -1 ❤️</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SCREEN 3: GAME OVER / SUMMARY SCREEN                      -->
+    <!-- ========================================================= -->
+    <section id="gameOverScreen" class="hidden max-w-xl mx-auto w-full animate-pop-in">
+      <div class="bg-arcadePanel border-2 border-cobaltBright pixel-box rounded-lg p-6 sm:p-8 text-center space-y-5">
+        <span class="inline-block font-pixel text-[10px] px-3 py-1 bg-black border border-cobaltBright text-pacYellow">
+          ALL 5 LIVES LOST · 5 VIDAS AGOTADAS
+        </span>
+        <h2 class="font-pixel text-lg sm:text-2xl text-arcadeText">
+          GAME OVER
+        </h2>
+        <p class="text-sm text-arcadeMuted">
+          <strong class="text-arcadeText">ES:</strong> ¡Buen entrenamiento de Present, Past y Future Continuous! Elige un itinerario para repetir.<br>
+          <strong class="text-arcadeText">EN:</strong> Good practice across Present, Past, and Future Continuous! Pick an itinerary to play again.
+        </p>
+
+        <div class="grid grid-cols-3 gap-3 bg-black border-2 border-cobaltWall rounded p-4">
+          <div>
+            <span class="block font-pixel text-[8px] text-arcadeMuted">SCORE</span>
+            <strong id="finalScore" class="font-pixel text-sm sm:text-base text-pacYellow">0</strong>
+          </div>
+          <div>
+            <span class="block font-pixel text-[8px] text-arcadeMuted">CAUGHT</span>
+            <strong id="finalCorrectCount" class="font-pixel text-sm sm:text-base text-ghostGreen">0/0</strong>
+          </div>
+          <div>
+            <span class="block font-pixel text-[8px] text-arcadeMuted">ROUND</span>
+            <strong id="finalRound" class="font-pixel text-sm sm:text-base text-arcadeText">1</strong>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+          <button onclick="startItinerary(Game.itinerary)" class="pixel-btn w-full sm:w-auto bg-pacYellow text-black border-2 border-black rounded px-5 py-3 font-pixel text-xs">
+            PLAY AGAIN / REPETIR
+          </button>
+          <button onclick="showStartScreen()" class="pixel-btn w-full sm:w-auto bg-arcadeSurface text-arcadeText border-2 border-cobaltBright rounded px-5 py-3 font-pixel text-xs">
+            ITINERARIES / ITINERARIOS
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- GRAMMAR COMPENDIUM MODAL (English & Spanish Only)         -->
+  <!-- ========================================================= -->
+  <div id="compendiumModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-arcadePanel border-2 border-cobaltBright pixel-box rounded-lg max-w-3xl w-full p-5 sm:p-7 space-y-4 animate-pop-in max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-cobaltWall pb-3">
+        <h3 class="font-pixel text-xs sm:text-sm text-pacYellow">
+          GRAMMAR COMPENDIUM / COMPENDIO GRAMATICAL
+        </h3>
+        <button onclick="closeCompendiumModal()" class="pixel-btn bg-black text-arcadeText border border-cobaltBright rounded px-2.5 py-1 font-pixel text-[10px]">
+          ✕
+        </button>
+      </div>
+
+      <div class="space-y-3.5 text-xs sm:text-sm">
+        <!-- Present Continuous -->
+        <div class="bg-black border border-cobaltWall rounded p-4 space-y-1.5">
+          <div class="font-pixel text-[10px] text-ghostGreen">1. PRESENT CONTINUOUS (Acciones ahora / planes cercanos)</div>
+          <p class="text-arcadeText"><strong>Affirmative (+):</strong> Subject + am / is / are + verb-ing · <span class="text-arcadeMuted">"She is reading now." (Ella está leyendo ahora.)</span></p>
+          <p class="text-arcadeText"><strong>Negative (-):</strong> Subject + am not / isn't / aren't + verb-ing · <span class="text-arcadeMuted">"They aren't working today." (No están trabajando hoy.)</span></p>
+          <p class="text-arcadeText"><strong>Interrogative (?):</strong> Am / Is / Are + subject + verb-ing? · <span class="text-arcadeMuted">"Are you coming?" (¿Vienes?)</span></p>
+          <p class="text-xs text-arcadeMuted"><strong>Time markers / Marcadores:</strong> now, right now, at the moment, today, this week, tonight.</p>
+        </div>
+
+        <!-- Past Continuous -->
+        <div class="bg-black border border-cobaltWall rounded p-4 space-y-1.5">
+          <div class="font-pixel text-[10px] text-ghostRed">2. PAST CONTINUOUS (Acciones en curso en el pasado / When & While)</div>
+          <p class="text-arcadeText"><strong>Affirmative (+):</strong> Subject + was / were + verb-ing · <span class="text-arcadeMuted">"He was sleeping at 10 PM." (Estaba durmiendo a las 10 PM.)</span></p>
+          <p class="text-arcadeText"><strong>Negative (-):</strong> Subject + wasn't / weren't + verb-ing · <span class="text-arcadeMuted">"We weren't driving fast." (No íbamos rápido.)</span></p>
+          <p class="text-arcadeText"><strong>Interrogative (?):</strong> Was / Were + subject + verb-ing? · <span class="text-arcadeMuted">"Were they studying when you called?" (¿Estudiaban cuando llamaste?)</span></p>
+          <p class="text-xs text-arcadeMuted"><strong>Time markers / Marcadores:</strong> yesterday at 8 PM, while (mientras), when (cuando), all morning.</p>
+        </div>
+
+        <!-- Future Continuous -->
+        <div class="bg-black border border-cobaltWall rounded p-4 space-y-1.5">
+          <div class="font-pixel text-[10px] text-ghostOrange">3. FUTURE CONTINUOUS (Acciones en progreso en un momento futuro)</div>
+          <p class="text-arcadeText"><strong>Affirmative (+):</strong> Subject + will be + verb-ing · <span class="text-arcadeMuted">"I will be traveling tomorrow." (Estaré viajando mañana.)</span></p>
+          <p class="text-arcadeText"><strong>Negative (-):</strong> Subject + won't be + verb-ing · <span class="text-arcadeMuted">"She won't be working at 6 PM." (No estará trabajando a las 6 PM.)</span></p>
+          <p class="text-arcadeText"><strong>Interrogative (?):</strong> Will + subject + be + verb-ing? · <span class="text-arcadeMuted">"Will you be waiting there?" (¿Estarás esperando allí?)</span></p>
+          <p class="text-xs text-arcadeMuted"><strong>Time markers / Marcadores:</strong> this time tomorrow, at 9 PM tonight, next week, tomorrow morning.</p>
+        </div>
+      </div>
+
+      <div class="flex justify-end pt-1">
+        <button onclick="closeCompendiumModal()" class="pixel-btn bg-pacYellow text-black border-2 border-black rounded px-4 py-2 font-pixel text-[10px]">
+          BACK TO GAME / VOLVER
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONFIRM RETURN HOME MODAL -->
+  <div id="confirmHomeModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+    <div class="bg-arcadePanel border-2 border-cobaltBright pixel-box rounded-lg max-w-md w-full p-6 space-y-4 animate-pop-in">
+      <h3 class="font-pixel text-xs sm:text-sm text-pacYellow">RETURN TO ITINERARIES? / ¿VOLVER?</h3>
+      <p class="text-xs sm:text-sm text-arcadeMuted">
+        <strong class="text-arcadeText">ES:</strong> Se reiniciará tu partida actual.<br>
+        <strong class="text-arcadeText">EN:</strong> Your current run will reset.
+      </p>
+      <div class="flex justify-end gap-2.5 pt-2">
+        <button onclick="cancelReturnHome()" class="pixel-btn bg-arcadeSurface text-arcadeText border-2 border-cobaltBright rounded px-4 py-2 font-pixel text-[10px]">
+          STAY / SEGUIR
+        </button>
+        <button onclick="confirmReturnHomeNow()" class="pixel-btn bg-ghostRed text-white border-2 border-black rounded px-4 py-2 font-pixel text-[10px]">
+          EXIT / SALIR
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GIANT PAC-MAN SCREEN SHATTER CINEMATIC OVERLAY (WRONG ANSWER / TIMEOUT) -->
+  <div id="giantPacShatterOverlay" class="hidden fixed inset-0 bg-black/92 backdrop-blur-xs flex items-center justify-center p-4 overflow-hidden" style="z-index: 9999;">
+    <!-- Full-screen physics glass/pixel shards & crack canvas -->
+    <canvas id="shatterPhysicsCanvas" class="fixed inset-0 w-full h-full pointer-events-none"></canvas>
+    <!-- Impact white/yellow flash layer -->
+    <div id="shatterFlashLayer" class="fixed inset-0 bg-pacYellow/25 pointer-events-none"></div>
+
+    <!-- Glowing Crack / Fracture Lines Across the Screen -->
+    <svg class="fixed inset-0 w-full h-full pointer-events-none" viewBox="0 0 1200 800" preserveAspectRatio="none" aria-hidden="true">
+      <polyline points="600,400 430,270 250,295 85,165" fill="none" stroke="#ffd400" stroke-width="5" opacity="0.92"/>
+      <polyline points="600,400 430,270 390,115 290,10" fill="none" stroke="#383ee0" stroke-width="4" opacity="0.92"/>
+      <polyline points="600,400 790,245 960,210 1165,75" fill="none" stroke="#ffd400" stroke-width="5" opacity="0.92"/>
+      <polyline points="600,400 790,245 865,405 1140,460" fill="none" stroke="#e03c28" stroke-width="4" opacity="0.88"/>
+      <polyline points="600,400 475,565 320,630 140,790" fill="none" stroke="#ffd400" stroke-width="5" opacity="0.92"/>
+      <polyline points="600,400 475,565 560,710 530,800" fill="none" stroke="#383ee0" stroke-width="4" opacity="0.88"/>
+      <polyline points="600,400 745,550 920,665 1120,795" fill="none" stroke="#ffd400" stroke-width="5" opacity="0.92"/>
+      <polyline points="600,400 315,435 120,490 0,455" fill="none" stroke="#e03c28" stroke-width="4" opacity="0.88"/>
+    </svg>
+
+    <div id="giantPacCard" class="relative z-10 max-w-lg w-full bg-arcadePanel border-4 border-ghostRed rounded-lg p-5 sm:p-7 text-center space-y-4 shadow-2xl">
+      <div id="shatterBadgeLabel" class="inline-block font-pixel text-[9px] sm:text-[10px] px-3 py-1 bg-ghostRed text-white">
+        SCREEN SHATTER · MISTAKE (-1 ❤️)
+      </div>
+
+      <!-- Giant Pixel-Style Pac-Man Chomping Canvas -->
+      <div class="mx-auto w-44 h-44 sm:w-52 sm:h-52 flex items-center justify-center">
+        <canvas id="giantPacCanvas" width="220" height="220" class="w-full h-full"></canvas>
+      </div>
+
+      <h3 id="shatterTitle" class="font-pixel text-sm sm:text-lg text-pacYellow leading-snug">
+        WRONG ANSWER! · ¡RESPUESTA INCORRECTA!
+      </h3>
+      <p id="shatterDetailEn" class="text-xs sm:text-sm font-bold text-arcadeText leading-snug"></p>
+      <p id="shatterDetailEs" class="text-xs sm:text-sm text-arcadeMuted leading-snug"></p>
+    </div>
+  </div>
+
+  <footer class="w-full border-t border-cobaltWall/60 bg-black py-3 px-4 text-center text-xs text-arcadeMuted">
+    Continuous Pac-Arcade · Present, Past & Future Continuous · English & Spanish Only
+  </footer>
+
+  <script>
+    /**
+     * =========================================================================
+     * 1. WEB AUDIO RETRO ARCADE SYNTHESIZER
+     *    - Intro fanfare, chomp/dot sound, power-up sound, answer-caught chime,
+     *      wrong-answer/life-lost tone, chiptune BGM toggle, volume & SFX mute
+     * =========================================================================
+     */
+    const ArcadeAudio = (() => {
+      let ctx = null;
+      let masterGain = null;
+      let bgmGain = null;
+      let sfxGain = null;
+      let isMusicOn = false;
+      let isMuted = false;
+      let volume = 0.4;
+      let bgmTimer = null;
+      let step = 0;
+
+      const melodyNotes = [
+        523.25, 659.25, 783.99, 1046.50, 783.99, 659.25, 587.33, 698.46,
+        880.00, 1046.50, 880.00, 698.46, 523.25, 659.25, 783.99, 659.25,
+        493.88, 587.33, 739.99, 987.77, 739.99, 587.33, 659.25, 783.99
+      ];
+      const bassNotes = [
+        130.81, 0, 196.00, 0, 130.81, 0, 146.83, 0,
+        174.61, 0, 220.00, 0, 130.81, 0, 196.00, 0,
+        123.47, 0, 185.00, 0, 130.81, 0, 196.00, 0
+      ];
+
+      function ensureContext() {
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          ctx = new AudioCtx();
+
+          masterGain = ctx.createGain();
+          masterGain.gain.value = 1.0;
+          masterGain.connect(ctx.destination);
+
+          bgmGain = ctx.createGain();
+          bgmGain.gain.value = volume * 0.22;
+          bgmGain.connect(masterGain);
+
+          sfxGain = ctx.createGain();
+          sfxGain.gain.value = isMuted ? 0 : volume * 0.55;
+          sfxGain.connect(masterGain);
+        }
+        if (ctx.state === 'suspended') {
+          ctx.resume();
+        }
+      }
+
+      function playTone(freq, duration, type = 'square', gainNode = sfxGain, amp = 0.25, delay = 0, slideTo = null) {
+        if (!ctx || !freq || freq <= 0) return;
+        if (gainNode === sfxGain && isMuted) return;
+        const start = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, start);
+        if (slideTo) {
+          osc.frequency.exponentialRampToValueAtTime(slideTo, start + duration);
+        }
+
+        g.gain.setValueAtTime(0.0001, start);
+        g.gain.linearRampToValueAtTime(amp, start + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+
+        osc.connect(g);
+        g.connect(gainNode);
+
+        osc.start(start);
+        osc.stop(start + duration + 0.02);
+      }
+
+      function scheduleBgmStep() {
+        if (!isMusicOn) return;
+        const mFreq = melodyNotes[step % melodyNotes.length];
+        const bFreq = bassNotes[step % bassNotes.length];
+
+        if (mFreq) playTone(mFreq, 0.13, 'square', bgmGain, 0.16, 0);
+        if (bFreq) playTone(bFreq, 0.15, 'triangle', bgmGain, 0.28, 0);
+
+        step++;
+        bgmTimer = setTimeout(scheduleBgmStep, 165);
+      }
+
+      function startMusic() {
+        ensureContext();
+        if (isMusicOn) return;
+        isMusicOn = true;
+        updateMusicUI();
+        scheduleBgmStep();
+      }
+
+      function stopMusic() {
+        isMusicOn = false;
+        if (bgmTimer) {
+          clearTimeout(bgmTimer);
+          bgmTimer = null;
+        }
+        updateMusicUI();
+      }
+
+      function toggleMusic() {
+        if (isMusicOn) stopMusic();
+        else startMusic();
+      }
+
+      function toggleMute() {
+        isMuted = !isMuted;
+        const btn = document.getElementById('sfxMuteBtn');
+        if (btn) {
+          btn.textContent = isMuted ? 'SFX: MUTE' : 'SFX: ON';
+          btn.classList.toggle('text-ghostRed', isMuted);
+          btn.classList.toggle('text-arcadeText', !isMuted);
+        }
+        if (ctx && sfxGain) {
+          sfxGain.gain.setTargetAtTime(isMuted ? 0 : volume * 0.55, ctx.currentTime, 0.03);
+        }
+      }
+
+      function setVolume(val) {
+        volume = parseFloat(val);
+        if (ctx && bgmGain && sfxGain) {
+          bgmGain.gain.setTargetAtTime(volume * 0.22, ctx.currentTime, 0.04);
+          if (!isMuted) {
+            sfxGain.gain.setTargetAtTime(volume * 0.55, ctx.currentTime, 0.04);
+          }
+        }
+      }
+
+      function updateMusicUI() {
+        const dot = document.getElementById('musicIndicator');
+        const label = document.getElementById('musicStateLabel');
+        if (isMusicOn) {
+          dot.classList.remove('bg-ghostRed');
+          dot.classList.add('bg-ghostGreen');
+          label.textContent = 'ON';
+          label.classList.remove('bg-arcadeSurface');
+          label.classList.add('bg-pacYellow', 'text-black');
+        } else {
+          dot.classList.remove('bg-ghostGreen');
+          dot.classList.add('bg-ghostRed');
+          label.textContent = 'OFF';
+          label.classList.remove('bg-pacYellow', 'text-black');
+          label.classList.add('bg-arcadeSurface');
+        }
+      }
+
+      function playSFX(effect) {
+        try {
+          ensureContext();
+          if (effect === 'intro') {
+            const fanfare = [523.25, 783.99, 659.25, 523.25, 783.99, 1046.50, 783.99, 987.77];
+            fanfare.forEach((f, i) => playTone(f, 0.11, 'square', sfxGain, 0.22, i * 0.095));
+          } else if (effect === 'chomp') {
+            playTone(260, 0.055, 'square', sfxGain, 0.18, 0, 540);
+          } else if (effect === 'power') {
+            playTone(392, 0.09, 'square', sfxGain, 0.24, 0);
+            playTone(523.25, 0.09, 'square', sfxGain, 0.24, 0.08);
+            playTone(659.25, 0.12, 'square', sfxGain, 0.24, 0.16);
+            playTone(783.99, 0.18, 'square', sfxGain, 0.26, 0.24);
+          } else if (effect === 'eatGhost') {
+            playTone(440, 0.07, 'square', sfxGain, 0.25, 0, 880);
+            playTone(660, 0.12, 'square', sfxGain, 0.25, 0.07, 1320);
+          } else if (effect === 'correct') {
+            playTone(523.25, 0.09, 'square', sfxGain, 0.24, 0);
+            playTone(659.25, 0.09, 'square', sfxGain, 0.24, 0.09);
+            playTone(783.99, 0.11, 'square', sfxGain, 0.25, 0.18);
+            playTone(1046.50, 0.22, 'square', sfxGain, 0.26, 0.27);
+          } else if (effect === 'wrongAnswer' || effect === 'lifeLost') {
+            playTone(311.13, 0.14, 'sawtooth', sfxGain, 0.22, 0, 233.08);
+            playTone(220.00, 0.24, 'sawtooth', sfxGain, 0.22, 0.14, 146.83);
+          } else if (effect === 'shatter') {
+            // Dramatic low crunch + impact boom + retro explosion buzz for giant Pac-Man screen shatter
+            playTone(146.83, 0.20, 'sawtooth', sfxGain, 0.36, 0, 52.00);
+            playTone(110.00, 0.26, 'square', sfxGain, 0.30, 0.05, 41.20);
+            playTone(220.00, 0.16, 'sawtooth', sfxGain, 0.28, 0.14, 73.42);
+            playTone(73.42, 0.38, 'triangle', sfxGain, 0.36, 0.20, 36.71);
+            playTone(311.13, 0.12, 'square', sfxGain, 0.22, 0.32, 110.00);
+          }
+        } catch (err) {
+          // Ignore audio errors if restricted by browser
+        }
+      }
+
+      return { toggleMusic, toggleMute, startMusic, stopMusic, setVolume, playSFX };
+    })();
+
+    /**
+     * =========================================================================
+     * 2. BILINGUAL SENTENCE BANK (Present, Past, Future Continuous)
+     *    - Every prompt has 4 candidate options (A, B, C, D) placed as orbs
+     *      inside the maze, plus a Spanish meaning hint & bilingual feedback.
+     * =========================================================================
+     */
+    const SENTENCE_BANK = [
+      // PRESENT CONTINUOUS
+      {
+        tense: 'present',
+        tenseLabel: 'PRESENT CONTINUOUS',
+        sentence: 'Right now, she ________ a novel in the garden.',
+        hintEs: 'Pista ES: "Ahora mismo, ella está leyendo una novela en el jardín." (Acción en curso ahora)',
+        options: ['is reading', 'was reading', 'will be reading', 'reads'],
+        answer: 'is reading',
+        expEn: '"Right now" + singular "she" requires Present Continuous ("is + reading").',
+        expEs: '"Right now" con el sujeto singular "she" requiere Present Continuous ("is + reading").'
+      },
+      {
+        tense: 'present',
+        tenseLabel: 'PRESENT CONTINUOUS',
+        sentence: 'Listen! The musicians ________ a lively piece right now.',
+        hintEs: 'Pista ES: "¡Escucha! Los músicos están tocando una pieza alegre ahora mismo."',
+        options: ['are playing', 'were playing', 'will be playing', 'play'],
+        answer: 'are playing',
+        expEn: 'Plural "The musicians" + present action uses "are + playing".',
+        expEs: 'El plural "The musicians" en acción presente usa "are + playing".'
+      },
+      {
+        tense: 'present',
+        tenseLabel: 'PRESENT CONTINUOUS',
+        sentence: 'I ________ for my keys at the moment—have you seen them?',
+        hintEs: 'Pista ES: "Estoy buscando mis llaves en este momento; ¿las has visto?"',
+        options: ['am looking', 'was looking', 'will be looking', 'looked'],
+        answer: 'am looking',
+        expEn: 'With "I" and "at the moment", use "am + verb-ing" ("am looking").',
+        expEs: 'Con "I" y "at the moment", usa "am + verbo-ing" ("am looking").'
+      },
+      {
+        tense: 'present',
+        tenseLabel: 'PRESENT CONTINUOUS',
+        sentence: 'We ________ dinner with our cousins tonight.',
+        hintEs: 'Pista ES: "Vamos a cenar / estamos cenando con nuestros primos esta noche." (Plan cercano)',
+        options: ['are having', 'were having', 'will be having', 'had'],
+        answer: 'are having',
+        expEn: 'Present Continuous ("are having") is commonly used for planned near-future events like "tonight".',
+        expEs: 'El Present Continuous ("are having") se usa para planes cercanos confirmados como "tonight".'
+      },
+      {
+        tense: 'present',
+        tenseLabel: 'PRESENT CONTINUOUS',
+        sentence: 'He ________ coffee this week because he wants to sleep better.',
+        hintEs: 'Pista ES: "Él no está tomando café esta semana porque quiere dormir mejor." (Temporal)',
+        options: ["isn't drinking", "wasn't drinking", "won't be drinking", "doesn't drink"],
+        answer: "isn't drinking",
+        expEn: 'Temporary present change for "He" uses "isn\'t + drinking".',
+        expEs: 'Un hábito o cambio temporal presente para "He" usa "isn\'t + drinking".'
+      },
+
+      // PAST CONTINUOUS
+      {
+        tense: 'past',
+        tenseLabel: 'PAST CONTINUOUS',
+        sentence: 'Yesterday at 8 PM, I ________ when the phone rang.',
+        hintEs: 'Pista ES: "Ayer a las 8 PM, yo estaba estudiando cuando sonó el teléfono."',
+        options: ['was studying', 'am studying', 'will be studying', 'studied'],
+        answer: 'was studying',
+        expEn: 'Use Past Continuous ("was studying") for an ongoing past action interrupted by a past event.',
+        expEs: 'Usa Past Continuous ("was studying") para una acción en curso interrumpida en el pasado.'
+      },
+      {
+        tense: 'past',
+        tenseLabel: 'PAST CONTINUOUS',
+        sentence: 'While they ________ through the park, it started to rain.',
+        hintEs: 'Pista ES: "Mientras ellos estaban caminando por el parque, empezó a llover."',
+        options: ['were walking', 'are walking', 'will be walking', 'walk'],
+        answer: 'were walking',
+        expEn: '"While" + plural "they" in an ongoing past scene takes "were + walking".',
+        expEs: '"While" con el plural "they" en una escena pasada en curso lleva "were + walking".'
+      },
+      {
+        tense: 'past',
+        tenseLabel: 'PAST CONTINUOUS',
+        sentence: 'What ________ at 7:30 last night when I knocked?',
+        hintEs: 'Pista ES: "¿Qué estabas haciendo a las 7:30 anoche cuando toqué?"',
+        options: ['were you doing', 'are you doing', 'will you be doing', 'did you do'],
+        answer: 'were you doing',
+        expEn: 'Past Continuous question with "you" inverts "were" and "you": "were you doing".',
+        expEs: 'La pregunta en Past Continuous con "you" invierte "were" y "you": "were you doing".'
+      },
+      {
+        tense: 'past',
+        tenseLabel: 'PAST CONTINUOUS',
+        sentence: 'She ________ attention during the lecture because she was tired.',
+        hintEs: 'Pista ES: "Ella no estaba poniendo atención durante la clase porque estaba cansada."',
+        options: ["wasn't paying", "isn't paying", "won't be paying", "didn't pay"],
+        answer: "wasn't paying",
+        expEn: 'Negative Past Continuous for singular "She" is "wasn\'t + paying".',
+        expEs: 'La forma negativa de Past Continuous para "She" singular es "wasn\'t + paying".'
+      },
+      {
+        tense: 'past',
+        tenseLabel: 'PAST CONTINUOUS',
+        sentence: 'The birds ________ softly at dawn yesterday morning.',
+        hintEs: 'Pista ES: "Los pájaros estaban cantando suavemente al amanecer ayer por la mañana."',
+        options: ['were singing', 'are singing', 'will be singing', 'sang'],
+        answer: 'were singing',
+        expEn: 'Plural "The birds" in an ongoing past moment takes "were + singing".',
+        expEs: 'El plural "The birds" en un momento pasado en desarrollo lleva "were + singing".'
+      },
+
+      // FUTURE CONTINUOUS
+      {
+        tense: 'future',
+        tenseLabel: 'FUTURE CONTINUOUS',
+        sentence: 'This time tomorrow, we ________ over the ocean.',
+        hintEs: 'Pista ES: "Mañana a esta hora, estaremos volando sobre el océano."',
+        options: ['will be flying', 'were flying', 'are flying', 'flew'],
+        answer: 'will be flying',
+        expEn: 'Future Continuous ("will be + flying") describes an action in progress at a specific future time.',
+        expEs: 'El Future Continuous ("will be + flying") expresa una acción en curso en un momento futuro.'
+      },
+      {
+        tense: 'future',
+        tenseLabel: 'FUTURE CONTINUOUS',
+        sentence: 'At 9:00 PM tonight, the children ________ peacefully.',
+        hintEs: 'Pista ES: "A las 9:00 PM esta noche, los niños estarán durmiendo tranquilamente."',
+        options: ['will be sleeping', 'were sleeping', 'are sleeping', 'slept'],
+        answer: 'will be sleeping',
+        expEn: 'Use "will be + verb-ing" ("will be sleeping") for an action ongoing at a set time tonight.',
+        expEs: 'Usa "will be + verbo-ing" ("will be sleeping") para una acción en progreso a una hora futura.'
+      },
+      {
+        tense: 'future',
+        tenseLabel: 'FUTURE CONTINUOUS',
+        sentence: '________ at the library tomorrow afternoon?',
+        hintEs: 'Pista ES: "¿Estarás estudiando en la biblioteca mañana por la tarde?"',
+        options: ['Will you be studying', 'Were you studying', 'Are you studying', 'Did you study'],
+        answer: 'Will you be studying',
+        expEn: 'Future Continuous questions put "Will" before the subject + "be + verb-ing".',
+        expEs: 'Las preguntas en Future Continuous colocan "Will" antes del sujeto + "be + verbo-ing".'
+      },
+      {
+        tense: 'future',
+        tenseLabel: 'FUTURE CONTINUOUS',
+        sentence: 'He ________ at his desk at noon; he will be at lunch.',
+        hintEs: 'Pista ES: "Él no estará trabajando en su escritorio al mediodía; estará almorzando."',
+        options: ["won't be working", "wasn't working", "isn't working", "didn't work"],
+        answer: "won't be working",
+        expEn: 'Negative Future Continuous uses "won\'t be + verb-ing" ("won\'t be working").',
+        expEs: 'El Future Continuous negativo usa "won\'t be + verbo-ing" ("won\'t be working").'
+      },
+      {
+        tense: 'future',
+        tenseLabel: 'FUTURE CONTINUOUS',
+        sentence: 'Next week, our team ________ on the new exhibition.',
+        hintEs: 'Pista ES: "La próxima semana, nuestro equipo estará trabajando en la nueva exposición."',
+        options: ['will be working', 'was working', 'is working', 'worked'],
+        answer: 'will be working',
+        expEn: '"Will be working" projects a continuous activity during a future period ("Next week").',
+        expEs: '"Will be working" proyecta una actividad continua durante un periodo futuro ("Next week").'
+      }
+    ];
+
+    /**
+     * =========================================================================
+     * 3. CLASSIC PAC-MAN MAZE & ANSWER ORB LOGIC ENGINE
+     *    1 = Wall, 0 = Empty corridor, 2 = Amber Dot, 3 = Red/White Capsule,
+     *    4 = Twin Cherries Bonus
+     * =========================================================================
+     */
+    const BASE_MAZE = [
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+      [1,3,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,3,1],
+      [1,2,1,1,2,1,1,1,2,1,2,1,1,1,2,1,1,2,1],
+      [1,2,2,2,2,2,2,4,2,2,2,2,2,2,2,2,2,2,1],
+      [1,2,1,1,2,1,2,1,1,1,1,1,2,1,2,1,1,2,1],
+      [1,2,2,2,2,1,2,2,2,1,2,2,2,1,2,2,2,2,1],
+      [1,1,1,1,2,1,1,1,0,1,0,1,1,1,2,1,1,1,1],
+      [0,0,0,1,2,1,0,0,0,0,0,0,0,1,2,1,0,0,0],
+      [1,1,1,1,2,1,0,1,1,0,1,1,0,1,2,1,1,1,1],
+      [0,0,0,0,2,0,0,1,0,0,0,1,0,0,2,0,0,0,0],
+      [1,1,1,1,2,1,0,1,1,1,1,1,0,1,2,1,1,1,1],
+      [0,0,0,1,2,1,0,0,0,0,0,0,0,1,2,1,0,0,0],
+      [1,1,1,1,2,1,0,1,1,1,1,1,0,1,2,1,1,1,1],
+      [1,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,4,2,1],
+      [1,2,1,1,2,1,1,1,2,1,2,1,1,1,2,1,1,2,1],
+      [1,3,2,1,2,2,2,2,2,0,2,2,2,2,2,1,2,3,1],
+      [1,1,2,1,2,1,2,1,1,1,1,1,2,1,2,1,2,1,1],
+      [1,2,2,2,2,1,2,2,2,1,2,2,2,1,2,2,2,2,1],
+      [1,2,1,1,1,1,1,1,2,1,2,1,1,1,1,1,1,2,1],
+      [1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1],
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+    ];
+
+    const ROWS = BASE_MAZE.length;
+    const COLS = BASE_MAZE[0].length;
+    const MAX_LIVES = 5;
+    const ORB_LETTERS = ['A', 'B', 'C', 'D'];
+    const ORB_COLORS = ['#ffd400', '#22b563', '#e8831e', '#e8569c'];
+
+    // Four distinct maze quadrants so A, B, C, D orbs are well-spaced for strategic pursuit
+    const ORB_SPAWN_SLOTS = [
+      { x: 3, y: 3 },
+      { x: 15, y: 3 },
+      { x: 3, y: 17 },
+      { x: 15, y: 17 }
+    ];
+
+    const Game = {
+      itinerary: 'mixed',
+      grid: [],
+      score: 0,
+      lives: MAX_LIVES,
+      round: 1,
+      caughtCorrect: 0,
+      totalAttempts: 0,
+      paused: false,
+      isShattering: false,
+      shatterActive: false,
+      shatterSequenceId: 0,
+      shatterTimeoutId: null,
+      shatterAnimId: null,
+      powerTimer: 0,
+      questionTimeLeft: 35,
+      questionTimeMax: 35,
+      hintVisible: false,
+      usedSentenceIndices: [],
+      currentQuestion: null,
+      answerOrbs: [], // { letter, text, isCorrect, x, y, color, collected }
+      pacman: {
+        x: 9,
+        y: 15,
+        dx: 0,
+        dy: 0,
+        nextDx: 0,
+        nextDy: 0,
+        bufferedDx: 0,
+        bufferedDy: 0,
+        bufferTimer: 0,
+        mouthOpen: 0.25,
+        mouthDir: 1
+      },
+      ghosts: [],
+      animFrameId: null,
+      lastTick: 0,
+      moveAccumulator: 0,
+      ghostAccumulator: 0
+    };
+
+    const GHOST_COLORS = ['#e03c28', '#22b563', '#e8831e', '#e8569c'];
+
+    function cloneMaze() {
+      return BASE_MAZE.map(row => [...row]);
+    }
+
+    function createGhosts() {
+      const spawns = [
+        { x: 8, y: 9, dx: -1, dy: 0 },
+        { x: 9, y: 9, dx: 1, dy: 0 },
+        { x: 10, y: 9, dx: 0, dy: -1 },
+        { x: 9, y: 7, dx: 1, dy: 0 }
+      ];
+      return spawns.map((sp, i) => ({
+        x: sp.x,
+        y: sp.y,
+        dx: sp.dx,
+        dy: sp.dy,
+        color: GHOST_COLORS[i % GHOST_COLORS.length],
+        scared: false
+      }));
+    }
+
+    function openCompendiumModal() {
+      if (!document.getElementById('gameScreen').classList.contains('hidden')) {
+        Game.paused = true;
+        document.getElementById('pauseOverlay').classList.remove('hidden');
+      }
+      document.getElementById('compendiumModal').classList.remove('hidden');
+    }
+
+    function closeCompendiumModal() {
+      document.getElementById('compendiumModal').classList.add('hidden');
+      if (!document.getElementById('gameScreen').classList.contains('hidden') && document.getElementById('confirmHomeModal').classList.contains('hidden')) {
+        Game.paused = false;
+        document.getElementById('pauseOverlay').classList.add('hidden');
+        Game.lastTick = performance.now();
+      }
+    }
+
+    function handleHeaderItineraryChange(newItinerary) {
+      Game.itinerary = newItinerary;
+      if (!document.getElementById('gameScreen').classList.contains('hidden')) {
+        startItinerary(newItinerary);
+      }
+    }
+
+    function toggleSpanishMeaningHint() {
+      Game.hintVisible = !Game.hintVisible;
+      const hintEl = document.getElementById('spanishMeaningHintText');
+      const btn = document.getElementById('meaningHintBtn');
+      hintEl.classList.toggle('hidden', !Game.hintVisible);
+      btn.textContent = Game.hintVisible ? 'ES Clue: HIDE / OCULTAR' : 'ES Clue: SHOW / VER PISTA';
+    }
+
+    function addBonusTime() {
+      if (Game.paused || document.getElementById('gameScreen').classList.contains('hidden')) return;
+      ArcadeAudio.playSFX('chomp');
+      Game.questionTimeLeft = Math.min(99, Game.questionTimeLeft + 10);
+      Game.questionTimeMax = Math.max(Game.questionTimeMax, Game.questionTimeLeft);
+      updateQuestionTimerUI();
+    }
+
+    function updateQuestionTimerUI() {
+      const secs = Math.max(0, Math.ceil(Game.questionTimeLeft));
+      const displayEl = document.getElementById('questionTimerDisplay');
+      const barEl = document.getElementById('questionTimerBar');
+      if (displayEl) {
+        displayEl.textContent = `${secs}s`;
+        displayEl.classList.toggle('text-ghostRed', secs <= 7);
+        displayEl.classList.toggle('text-pacYellow', secs > 7);
+      }
+      if (barEl && Game.questionTimeMax > 0) {
+        const pct = Math.max(0, Math.min(100, (Game.questionTimeLeft / Game.questionTimeMax) * 100));
+        barEl.style.width = `${pct}%`;
+        barEl.classList.toggle('bg-ghostRed', secs <= 7);
+        barEl.classList.toggle('bg-pacYellow', secs > 7);
+      }
+    }
+
+    function showStartScreen() {
+      stopLoop();
+      document.getElementById('gameScreen').classList.add('hidden');
+      document.getElementById('gameOverScreen').classList.add('hidden');
+      document.getElementById('startScreen').classList.remove('hidden');
+    }
+
+    function pickNextSentence() {
+      const pool = Game.itinerary === 'mixed'
+        ? SENTENCE_BANK
+        : SENTENCE_BANK.filter(item => item.tense === Game.itinerary);
+
+      let candidates = pool.filter(item => !Game.usedSentenceIndices.includes(item.sentence));
+      if (candidates.length === 0) {
+        Game.usedSentenceIndices = [];
+        candidates = pool;
+      }
+
+      const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+      Game.usedSentenceIndices.push(chosen.sentence);
+      return chosen;
+    }
+
+    function setupQuestionOrbs(question) {
+      const shuffledOptions = [...question.options].sort(() => Math.random() - 0.5);
+      const shuffledSlots = [...ORB_SPAWN_SLOTS].sort(() => Math.random() - 0.5);
+
+      Game.answerOrbs = shuffledOptions.map((optText, idx) => {
+        const slot = shuffledSlots[idx];
+        // Clear any dot/cherry/capsule at the orb tile so the orb stands out clearly
+        if (Game.grid[slot.y][slot.x] !== 1) {
+          Game.grid[slot.y][slot.x] = 0;
+        }
+        return {
+          letter: ORB_LETTERS[idx],
+          text: optText,
+          isCorrect: optText === question.answer,
+          x: slot.x,
+          y: slot.y,
+          color: ORB_COLORS[idx],
+          collected: false
+        };
+      });
+
+      Game.currentQuestion = question;
+      Game.questionTimeMax = Game.itinerary === 'mixed' ? 36 : 40;
+      Game.questionTimeLeft = Game.questionTimeMax;
+      updateQuestionTimerUI();
+      Game.hintVisible = false;
+      document.getElementById('spanishMeaningHintText').classList.add('hidden');
+      document.getElementById('spanishMeaningHintText').textContent = question.hintEs;
+      document.getElementById('meaningHintBtn').textContent = 'ES Clue: SHOW / VER PISTA';
+
+      document.getElementById('activeTenseBadge').textContent = question.tenseLabel;
+      document.getElementById('targetSentenceDisplay').textContent = question.sentence;
+
+      renderAnswerOrbsLegend();
+    }
+
+    function renderAnswerOrbsLegend() {
+      const legend = document.getElementById('answerOrbsLegend');
+      legend.innerHTML = '';
+      Game.answerOrbs.forEach(orb => {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.disabled = orb.collected;
+        row.className = `w-full text-left flex items-center justify-between gap-2 px-2.5 py-2 rounded border transition-colors ${
+          orb.collected
+            ? 'bg-black/40 border-cobaltWall/40 opacity-45 line-through cursor-default'
+            : 'bg-black hover:bg-arcadeSurface border-cobaltWall cursor-pointer'
+        }`;
+        row.onclick = () => {
+          if (orb.collected || Game.paused) return;
+          // Guide Pac-Man toward this orb's direction or highlight target orb
+          const dx = Math.sign(orb.x - Game.pacman.x);
+          const dy = Math.sign(orb.y - Game.pacman.y);
+          if (dx !== 0 && isWalkable(Game.pacman.x + dx, Game.pacman.y)) {
+            setDesiredDirection(dx, 0);
+          } else if (dy !== 0 && isWalkable(Game.pacman.x, Game.pacman.y + dy)) {
+            setDesiredDirection(0, dy);
+          }
+          setFeedbackCard(
+            `TARGETING ORB ${orb.letter} · "${orb.text}"`,
+            `Guide Pac-Man to Orb ${orb.letter} ("${orb.text}") in the maze.`,
+            `Guía a Pac-Man hacia el Orbe ${orb.letter} ("${orb.text}") en el laberinto.`
+          );
+        };
+        row.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="font-pixel text-[9px] w-5 h-5 rounded-full flex items-center justify-center text-black font-bold shrink-0" style="background:${orb.color};">
+              ${orb.letter}
+            </span>
+            <span class="text-xs font-bold text-arcadeText truncate">${orb.text}</span>
+          </div>
+          <span class="font-pixel text-[7px] text-arcadeMuted shrink-0">${orb.collected ? 'USED' : 'ORB'}</span>
+        `;
+        legend.appendChild(row);
+      });
+    }
+
+    function setFeedbackCard(title, enText, esText, tone = 'neutral') {
+      const card = document.getElementById('liveFeedbackCard');
+      const titleEl = document.getElementById('liveFeedbackTitle');
+      const enEl = document.getElementById('liveFeedbackEn');
+      const esEl = document.getElementById('liveFeedbackEs');
+
+      card.classList.remove('border-cobaltWall', 'border-ghostGreen', 'border-ghostRed');
+      titleEl.classList.remove('text-pacYellow', 'text-ghostGreen', 'text-ghostRed');
+
+      if (tone === 'good') {
+        card.classList.add('border-ghostGreen');
+        titleEl.classList.add('text-ghostGreen');
+      } else if (tone === 'bad') {
+        card.classList.add('border-ghostRed');
+        titleEl.classList.add('text-ghostRed');
+      } else {
+        card.classList.add('border-cobaltWall');
+        titleEl.classList.add('text-pacYellow');
+      }
+
+      titleEl.textContent = title;
+      enEl.textContent = `EN: ${enText}`;
+      esEl.textContent = `ES: ${esText}`;
+    }
+
+    function startItinerary(selectedItinerary) {
+      stopLoop();
+      Game.itinerary = selectedItinerary;
+      document.getElementById('headerItinerarySelect').value = selectedItinerary;
+      Game.grid = cloneMaze();
+      Game.score = 0;
+      Game.lives = MAX_LIVES;
+      Game.round = 1;
+      Game.caughtCorrect = 0;
+      Game.totalAttempts = 0;
+      Game.paused = false;
+      Game.isShattering = false;
+      Game.shatterActive = false;
+      cleanupShatterOverlay();
+      Game.powerTimer = 0;
+      Game.questionTimeMax = selectedItinerary === 'mixed' ? 36 : 40;
+      Game.questionTimeLeft = Game.questionTimeMax;
+      Game.usedSentenceIndices = [];
+      Game.pacman = {
+        x: 9,
+        y: 15,
+        dx: 0,
+        dy: 0,
+        nextDx: 0,
+        nextDy: 0,
+        bufferedDx: 0,
+        bufferedDy: 0,
+        bufferTimer: 0,
+        mouthOpen: 0.25,
+        mouthDir: 1
+      };
+      Game.ghosts = createGhosts();
+      Game.moveAccumulator = 0;
+      Game.ghostAccumulator = 0;
+
+      setupQuestionOrbs(pickNextSentence());
+      setFeedbackCard(
+        'ROUND 1 STARTED · RONDA 1 INICIADA',
+        'Navigate the maze and catch the right answer orb (A, B, C, or D) to complete the sentence!',
+        '¡Recorre el laberinto y atrapa el orbe correcto (A, B, C o D) para completar la oración!'
+      );
+
+      document.getElementById('startScreen').classList.add('hidden');
+      document.getElementById('gameOverScreen').classList.add('hidden');
+      document.getElementById('pauseOverlay').classList.add('hidden');
+      document.getElementById('gameScreen').classList.remove('hidden');
+
+      updateHUD();
+      ArcadeAudio.startMusic();
+      ArcadeAudio.playSFX('intro');
+      stopLoop();
+      Game.lastTick = performance.now();
+      Game.animFrameId = requestAnimationFrame(gameLoop);
+    }
+
+    function advanceToNextRound() {
+      Game.round += 1;
+      Game.score += 100;
+      Game.powerTimer = 0;
+      // Refresh dots/capsules while keeping maze clean
+      Game.grid = cloneMaze();
+      Game.pacman = { x: 9, y: 15, dx: 0, dy: 0, nextDx: 0, nextDy: 0, bufferedDx: 0, bufferedDy: 0, bufferTimer: 0, mouthOpen: 0.25, mouthDir: 1 };
+      Game.ghosts = createGhosts();
+      setupQuestionOrbs(pickNextSentence());
+      updateHUD();
+    }
+
+    function togglePauseGame() {
+      if (Game.isShattering) return;
+      Game.paused = !Game.paused;
+      document.getElementById('pauseOverlay').classList.toggle('hidden', !Game.paused);
+      document.getElementById('pauseBtn').textContent = Game.paused ? 'RESUME' : 'PAUSE';
+      if (!Game.paused) {
+        Game.lastTick = performance.now();
+      }
+    }
+
+    function requestReturnHome() {
+      if (!document.getElementById('gameScreen').classList.contains('hidden')) {
+        cleanupShatterOverlay();
+        Game.isShattering = false;
+        Game.shatterActive = false;
+        Game.paused = true;
+        document.getElementById('pauseOverlay').classList.remove('hidden');
+        document.getElementById('confirmHomeModal').classList.remove('hidden');
+      } else {
+        showStartScreen();
+      }
+    }
+
+    function cancelReturnHome() {
+      document.getElementById('confirmHomeModal').classList.add('hidden');
+      Game.paused = false;
+      document.getElementById('pauseOverlay').classList.add('hidden');
+      Game.lastTick = performance.now();
+    }
+
+    function confirmReturnHomeNow() {
+      document.getElementById('confirmHomeModal').classList.add('hidden');
+      showStartScreen();
+    }
+
+    function setDesiredDirection(dx, dy) {
+      Game.pacman.nextDx = dx;
+      Game.pacman.nextDy = dy;
+      Game.pacman.bufferedDx = dx;
+      Game.pacman.bufferedDy = dy;
+      Game.pacman.bufferTimer = 360; // 360ms cornering buffer window
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (document.getElementById('gameScreen').classList.contains('hidden')) return;
+
+      if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
+        e.preventDefault();
+        togglePauseGame();
+        return;
+      }
+
+      if (Game.paused) return;
+
+      switch (e.key) {
+        case 'ArrowUp':
+        case 'w':
+        case 'W':
+          e.preventDefault();
+          setDesiredDirection(0, -1);
+          break;
+        case 'ArrowDown':
+        case 's':
+        case 'S':
+          e.preventDefault();
+          setDesiredDirection(0, 1);
+          break;
+        case 'ArrowLeft':
+        case 'a':
+        case 'A':
+          e.preventDefault();
+          setDesiredDirection(-1, 0);
+          break;
+        case 'ArrowRight':
+        case 'd':
+        case 'D':
+          e.preventDefault();
+          setDesiredDirection(1, 0);
+          break;
+      }
+    });
+
+    function isWalkable(gx, gy) {
+      if (gy < 0 || gy >= ROWS) return false;
+      const wrappedX = ((gx % COLS) + COLS) % COLS;
+      return Game.grid[gy][wrappedX] !== 1;
+    }
+
+    function wrapX(gx) {
+      return ((gx % COLS) + COLS) % COLS;
+    }
+
+    function stopLoop() {
+      if (Game.animFrameId) {
+        cancelAnimationFrame(Game.animFrameId);
+        Game.animFrameId = null;
+      }
+      cleanupShatterOverlay();
+    }
+
+    function clearShatterTimers() {
+      Game.shatterSequenceId += 1;
+      if (Game.shatterTimeoutId) {
+        clearTimeout(Game.shatterTimeoutId);
+        Game.shatterTimeoutId = null;
+      }
+      if (Game.shatterAnimId) {
+        cancelAnimationFrame(Game.shatterAnimId);
+        Game.shatterAnimId = null;
+      }
+    }
+
+    function cleanupShatterOverlay() {
+      clearShatterTimers();
+      document.body.classList.remove('shatter-shake');
+      const overlay = document.getElementById('giantPacShatterOverlay');
+      if (overlay) overlay.classList.add('hidden');
+      const pCanvas = document.getElementById('shatterPhysicsCanvas');
+      if (pCanvas) {
+        const pCtx = pCanvas.getContext('2d');
+        if (pCtx) pCtx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+      }
+      const gCanvas = document.getElementById('giantPacCanvas');
+      if (gCanvas) {
+        const gCtx = gCanvas.getContext('2d');
+        if (gCtx) gCtx.clearRect(0, 0, gCanvas.width, gCanvas.height);
+      }
+    }
+
+    function createShatterShards(width, height) {
+      const shards = [];
+      const colors = ['#ffd400', '#383ee0', '#e03c28', '#ffffff', '#e8831e'];
+      const cx = width * 0.5;
+      const cy = height * 0.46;
+      const count = 34;
+
+      for (let i = 0; i < count; i++) {
+        const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
+        const speed = 220 + Math.random() * 480;
+        const size = 12 + Math.random() * 20;
+        shards.push({
+          x: cx + Math.cos(angle) * (24 + Math.random() * 45),
+          y: cy + Math.sin(angle) * (24 + Math.random() * 45),
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 120,
+          gravity: 780 + Math.random() * 260,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 14,
+          size,
+          color: colors[i % colors.length],
+          alpha: 1
+        });
+      }
+      return shards;
+    }
+
+    function animateGiantPacShatter(seqId) {
+      const gCanvas = document.getElementById('giantPacCanvas');
+      const pCanvas = document.getElementById('shatterPhysicsCanvas');
+      if (!gCanvas || !pCanvas) return;
+
+      const gCtx = gCanvas.getContext('2d');
+      const pCtx = pCanvas.getContext('2d');
+
+      const dpr = window.devicePixelRatio || 1;
+      const viewW = window.innerWidth;
+      const viewH = window.innerHeight;
+      pCanvas.width = Math.max(1, Math.round(viewW * dpr));
+      pCanvas.height = Math.max(1, Math.round(viewH * dpr));
+
+      const shards = createShatterShards(viewW, viewH);
+      const start = performance.now();
+      let lastFrame = start;
+
+      function drawFrame(now) {
+        if (!Game.isShattering || seqId !== Game.shatterSequenceId) return;
+        const dt = Math.min((now - lastFrame) / 1000, 0.05);
+        lastFrame = now;
+        const elapsed = now - start;
+
+        // 1. Draw full-screen flying glass/pixel shards with physics
+        pCtx.save();
+        pCtx.scale(dpr, dpr);
+        pCtx.clearRect(0, 0, viewW, viewH);
+
+        // Draw dynamic jagged crack lines radiating from center
+        const crackProgress = Math.min(1, elapsed / 260);
+        pCtx.strokeStyle = '#ffd400';
+        pCtx.lineWidth = 3;
+        pCtx.globalAlpha = 0.85;
+        const rays = 10;
+        for (let r = 0; r < rays; r++) {
+          const baseA = (r / rays) * Math.PI * 2 + 0.15;
+          const maxLen = Math.max(viewW, viewH) * 0.62 * crackProgress;
+          pCtx.beginPath();
+          let curX = viewW * 0.5;
+          let curY = viewH * 0.46;
+          pCtx.moveTo(curX, curY);
+          const segs = 5;
+          for (let s = 1; s <= segs; s++) {
+            const frac = s / segs;
+            const jitter = (s % 2 === 0 ? 1 : -1) * 18 * frac;
+            const perpA = baseA + Math.PI / 2;
+            curX = viewW * 0.5 + Math.cos(baseA) * maxLen * frac + Math.cos(perpA) * jitter;
+            curY = viewH * 0.46 + Math.sin(baseA) * maxLen * frac + Math.sin(perpA) * jitter;
+            pCtx.lineTo(curX, curY);
+          }
+          pCtx.stroke();
+        }
+
+        // Update and render geometric glass/pixel shards
+        for (const sh of shards) {
+          sh.vy += sh.gravity * dt;
+          sh.x += sh.vx * dt;
+          sh.y += sh.vy * dt;
+          sh.rot += sh.vRot * dt;
+          sh.alpha = Math.max(0, 1 - elapsed / 1700);
+
+          pCtx.save();
+          pCtx.globalAlpha = sh.alpha;
+          pCtx.translate(sh.x, sh.y);
+          pCtx.rotate(sh.rot);
+          pCtx.fillStyle = sh.color;
+          pCtx.strokeStyle = '#000000';
+          pCtx.lineWidth = 1.5;
+          pCtx.beginPath();
+          pCtx.moveTo(0, -sh.size * 0.65);
+          pCtx.lineTo(sh.size * 0.6, sh.size * 0.45);
+          pCtx.lineTo(-sh.size * 0.55, sh.size * 0.55);
+          pCtx.closePath();
+          pCtx.fill();
+          pCtx.stroke();
+          pCtx.restore();
+        }
+        pCtx.restore();
+
+        // 2. Draw huge animated chomping Pac-Man in center card
+        gCtx.clearRect(0, 0, gCanvas.width, gCanvas.height);
+        const cx = gCanvas.width / 2;
+        const cy = gCanvas.height / 2;
+        const radius = 88;
+        const chompPhase = Math.abs(Math.sin(elapsed * 0.015));
+        const mouthAngle = (0.05 + chompPhase * 0.36) * Math.PI;
+
+        gCtx.fillStyle = '#ffd400';
+        gCtx.beginPath();
+        gCtx.moveTo(cx, cy);
+        gCtx.arc(cx, cy, radius, mouthAngle, Math.PI * 2 - mouthAngle);
+        gCtx.closePath();
+        gCtx.fill();
+
+        gCtx.strokeStyle = '#ff9d00';
+        gCtx.lineWidth = 4;
+        gCtx.stroke();
+
+        // Expressive arcade eye
+        gCtx.fillStyle = '#000000';
+        gCtx.beginPath();
+        gCtx.arc(cx + 8, cy - 44, 11, 0, Math.PI * 2);
+        gCtx.fill();
+
+        Game.shatterAnimId = requestAnimationFrame(drawFrame);
+      }
+
+      Game.shatterAnimId = requestAnimationFrame(drawFrame);
+    }
+
+    function triggerWrongAnswer(reasonType, detailEn, detailEs, onComplete) {
+      if (Game.isShattering) return;
+
+      clearShatterTimers();
+      const seqId = Game.shatterSequenceId;
+      Game.isShattering = true;
+      Game.shatterActive = true;
+      Game.paused = false;
+      Game.powerTimer = 0;
+
+      // Play retro crunch/explosion + mistake tone immediately
+      ArcadeAudio.playSFX('wrongAnswer');
+      ArcadeAudio.playSFX('shatter');
+
+      const overlay = document.getElementById('giantPacShatterOverlay');
+      const card = document.getElementById('giantPacCard');
+      const flash = document.getElementById('shatterFlashLayer');
+      const badge = document.getElementById('shatterBadgeLabel');
+      const titleEl = document.getElementById('shatterTitle');
+
+      if (reasonType === 'timeout') {
+        badge.textContent = 'TIME UP · TIEMPO AGOTADO (-1 ❤️)';
+        titleEl.textContent = "TIME'S UP! · ¡SE ACABÓ EL TIEMPO!";
+      } else {
+        badge.textContent = 'SCREEN SHATTER · MISTAKE (-1 ❤️)';
+        titleEl.textContent = 'WRONG ANSWER! · ¡RESPUESTA INCORRECTA!';
+      }
+
+      document.getElementById('shatterDetailEn').textContent = `EN: ${detailEn}`;
+      document.getElementById('shatterDetailEs').textContent = `ES: ${detailEs}`;
+
+      if (flash) {
+        flash.classList.remove('shatter-flash');
+        void flash.offsetWidth;
+        flash.classList.add('shatter-flash');
+      }
+
+      overlay.classList.remove('hidden');
+      document.body.classList.remove('shatter-shake');
+      void document.body.offsetWidth;
+      document.body.classList.add('shatter-shake');
+
+      card.classList.remove('giant-pac-anim');
+      void card.offsetWidth;
+      card.classList.add('giant-pac-anim');
+
+      animateGiantPacShatter(seqId);
+
+      Game.shatterTimeoutId = setTimeout(() => {
+        if (seqId !== Game.shatterSequenceId) return;
+        cleanupShatterOverlay();
+        Game.isShattering = false;
+        Game.shatterActive = false;
+
+        Game.lives = Math.max(0, Game.lives - 1);
+        updateHUD();
+
+        if (typeof onComplete === 'function') {
+          onComplete();
+        }
+      }, 1750);
+    }
+
+    function gameLoop(now) {
+      const dt = Math.min(now - Game.lastTick, 100);
+      Game.lastTick = now;
+
+      if (!Game.paused && !Game.isShattering) {
+        updateSimulation(dt);
+      }
+      renderMaze();
+      Game.animFrameId = requestAnimationFrame(gameLoop);
+    }
+
+    function updateSimulation(dt) {
+      if (Game.isShattering) return;
+
+      // Countdown per-question timer
+      Game.questionTimeLeft -= dt / 1000;
+      updateQuestionTimerUI();
+      if (Game.questionTimeLeft <= 0) {
+        Game.questionTimeLeft = Game.questionTimeMax;
+        Game.totalAttempts += 1;
+        setFeedbackCard(
+          'TIME UP · TIEMPO AGOTADO (-1 ❤️)',
+          `Time ran out! Correct answer: "${Game.currentQuestion.answer}". ${Game.currentQuestion.expEn}`,
+          `¡Se acabó el tiempo! Respuesta correcta: "${Game.currentQuestion.answer}". ${Game.currentQuestion.expEs}`,
+          'bad'
+        );
+        triggerWrongAnswer(
+          'timeout',
+          `Correct answer: "${Game.currentQuestion.answer}". ${Game.currentQuestion.expEn}`,
+          `Respuesta correcta: "${Game.currentQuestion.answer}". ${Game.currentQuestion.expEs}`,
+          () => {
+            if (Game.lives <= 0) {
+              endGame();
+            } else {
+              updateQuestionTimerUI();
+            }
+          }
+        );
+        return;
+      }
+
+      Game.pacman.mouthOpen += 0.0028 * dt * Game.pacman.mouthDir;
+      if (Game.pacman.mouthOpen > 0.34) {
+        Game.pacman.mouthOpen = 0.34;
+        Game.pacman.mouthDir = -1;
+      } else if (Game.pacman.mouthOpen < 0.04) {
+        Game.pacman.mouthOpen = 0.04;
+        Game.pacman.mouthDir = 1;
+      }
+
+      if (Game.pacman.bufferTimer > 0) {
+        Game.pacman.bufferTimer = Math.max(0, Game.pacman.bufferTimer - dt);
+        if (Game.pacman.bufferTimer === 0) {
+          Game.pacman.bufferedDx = 0;
+          Game.pacman.bufferedDy = 0;
+        }
+      }
+
+      if (Game.powerTimer > 0) {
+        Game.powerTimer -= dt;
+        if (Game.powerTimer <= 0) {
+          Game.powerTimer = 0;
+          Game.ghosts.forEach(g => { g.scared = false; });
+        }
+      }
+
+      // Slower, unhurried Pac-Man step interval (175ms) so players have plenty of time to think
+      const pacStepInterval = 175;
+      Game.moveAccumulator += dt;
+      while (Game.moveAccumulator >= pacStepInterval) {
+        Game.moveAccumulator -= pacStepInterval;
+        stepPacman();
+        if (Game.isShattering || document.getElementById('gameScreen').classList.contains('hidden')) break;
+      }
+
+      if (Game.isShattering || document.getElementById('gameScreen').classList.contains('hidden')) return;
+
+      // Extra-slow ghost patrol interval (560ms base down to 470ms min) for calm strategic play
+      const baseGhostInterval = Math.max(470, 560 - (Game.round - 1) * 8);
+      const ghostStepInterval = Game.powerTimer > 0 ? Math.round(baseGhostInterval * 1.4) : baseGhostInterval;
+      Game.ghostAccumulator += dt;
+      while (Game.ghostAccumulator >= ghostStepInterval) {
+        Game.ghostAccumulator -= ghostStepInterval;
+        stepGhosts();
+        if (Game.isShattering || document.getElementById('gameScreen').classList.contains('hidden')) break;
+      }
+    }
+
+    function stepPacman() {
+      if (Game.isShattering) return;
+      const p = Game.pacman;
+
+      // Check buffered cornering turn first, then active next direction
+      if (p.bufferTimer > 0 && (p.bufferedDx !== 0 || p.bufferedDy !== 0)) {
+        if (isWalkable(p.x + p.bufferedDx, p.y + p.bufferedDy)) {
+          p.dx = p.bufferedDx;
+          p.dy = p.bufferedDy;
+          p.nextDx = p.bufferedDx;
+          p.nextDy = p.bufferedDy;
+          p.bufferTimer = 0;
+          p.bufferedDx = 0;
+          p.bufferedDy = 0;
+        }
+      }
+
+      if (p.nextDx !== 0 || p.nextDy !== 0) {
+        if (isWalkable(p.x + p.nextDx, p.y + p.nextDy)) {
+          p.dx = p.nextDx;
+          p.dy = p.nextDy;
+        }
+      }
+
+      if ((p.dx !== 0 || p.dy !== 0) && isWalkable(p.x + p.dx, p.y + p.dy)) {
+        p.x = wrapX(p.x + p.dx);
+        p.y = p.y + p.dy;
+      }
+
+      // Check if Pac-Man catches an Answer Orb (A, B, C, D)
+      const hitOrb = Game.answerOrbs.find(o => !o.collected && o.x === p.x && o.y === p.y);
+      if (hitOrb) {
+        hitOrb.collected = true;
+        Game.totalAttempts += 1;
+
+        if (hitOrb.isCorrect) {
+          Game.caughtCorrect += 1;
+          Game.score += 200;
+          ArcadeAudio.playSFX('correct');
+          setFeedbackCard(
+            `CAUGHT ORB ${hitOrb.letter} ("${hitOrb.text}") · +200 PTS`,
+            Game.currentQuestion.expEn,
+            Game.currentQuestion.expEs,
+            'good'
+          );
+          updateHUD();
+          advanceToNextRound();
+          return;
+        } else {
+          // Wrong answer orb triggers giant Pac-Man screen shatter & costs 1 of the 5 lives
+          renderAnswerOrbsLegend();
+          setFeedbackCard(
+            `WRONG ORB ${hitOrb.letter} ("${hitOrb.text}") · -1 ❤️`,
+            `Correct answer: "${Game.currentQuestion.answer}". ${Game.currentQuestion.expEn}`,
+            `Respuesta correcta: "${Game.currentQuestion.answer}". ${Game.currentQuestion.expEs}`,
+            'bad'
+          );
+          triggerWrongAnswer(
+            'wrong',
+            `Orb ${hitOrb.letter} ("${hitOrb.text}") is wrong. Correct answer: "${Game.currentQuestion.answer}". ${Game.currentQuestion.expEn}`,
+            `El Orbe ${hitOrb.letter} ("${hitOrb.text}") es incorrecto. Respuesta correcta: "${Game.currentQuestion.answer}". ${Game.currentQuestion.expEs}`,
+            () => {
+              if (Game.lives <= 0) {
+                endGame();
+              }
+            }
+          );
+          return;
+        }
+      }
+
+      // Check Maze Pellets, Capsules & Cherries
+      const cell = Game.grid[p.y][p.x];
+      if (cell === 2) {
+        Game.grid[p.y][p.x] = 0;
+        Game.score += 20;
+        ArcadeAudio.playSFX('chomp');
+        updateHUD();
+      } else if (cell === 3) {
+        Game.grid[p.y][p.x] = 0;
+        Game.score += 100;
+        Game.powerTimer = 8000;
+        Game.ghosts.forEach(g => { g.scared = true; });
+        ArcadeAudio.playSFX('power');
+        setFeedbackCard(
+          'POWER CAPSULE EATEN · GHOSTS SCARED',
+          'Ghosts are frightened! Grab the right answer orb while they are blue.',
+          '¡Los fantasmas están asustados! Aprovecha para atrapar el orbe correcto.',
+          'good'
+        );
+        updateHUD();
+      } else if (cell === 4) {
+        Game.grid[p.y][p.x] = 0;
+        Game.score += 150;
+        ArcadeAudio.playSFX('eatGhost');
+        updateHUD();
+      }
+
+      checkGhostCollisions();
+    }
+
+    function stepGhosts() {
+      if (Game.isShattering) return;
+      const p = Game.pacman;
+      const dirs = [
+        { dx: 1, dy: 0 },
+        { dx: -1, dy: 0 },
+        { dx: 0, dy: 1 },
+        { dx: 0, dy: -1 }
+      ];
+
+      for (const g of Game.ghosts) {
+        const valid = dirs.filter(d => {
+          if (d.dx === -g.dx && d.dy === -g.dy) return false;
+          return isWalkable(g.x + d.dx, g.y + d.dy);
+        });
+
+        const choices = valid.length > 0 ? valid : dirs.filter(d => isWalkable(g.x + d.dx, g.y + d.dy));
+        if (choices.length === 0) continue;
+
+        let chosen = choices[Math.floor(Math.random() * choices.length)];
+        // Calm chase probability (0.3) so ghosts give generous thinking space
+        const chaseChance = g.scared ? 0.15 : 0.3;
+        if (Math.random() < chaseChance) {
+          choices.sort((a, b) => {
+            const distA = Math.hypot((g.x + a.dx) - p.x, (g.y + a.dy) - p.y);
+            const distB = Math.hypot((g.x + b.dx) - p.x, (g.y + b.dy) - p.y);
+            return g.scared ? distB - distA : distA - distB;
+          });
+          chosen = choices[0];
+        }
+
+        g.dx = chosen.dx;
+        g.dy = chosen.dy;
+        g.x = wrapX(g.x + g.dx);
+        g.y = g.y + g.dy;
+      }
+
+      checkGhostCollisions();
+    }
+
+    function checkGhostCollisions() {
+      if (Game.isShattering) return;
+      const p = Game.pacman;
+      for (const g of Game.ghosts) {
+        if (g.x === p.x && g.y === p.y) {
+          if (g.scared) {
+            g.x = 9;
+            g.y = 9;
+            g.scared = false;
+            Game.score += 200;
+            ArcadeAudio.playSFX('eatGhost');
+            updateHUD();
+            return;
+          } else {
+            handleGhostHit();
+            return;
+          }
+        }
+      }
+    }
+
+    function handleGhostHit() {
+      if (Game.isShattering) return;
+      setFeedbackCard(
+        'GHOST CONTACT · -1 ❤️ LIFE',
+        'A ghost caught Pac-Man! Use red/white capsules or watch the corridors carefully.',
+        '¡Un fantasma atrapó a Pac-Man! Usa las cápsulas rojas/blancas y cuida los pasillos.',
+        'bad'
+      );
+      triggerWrongAnswer(
+        'wrong',
+        'A ghost caught Pac-Man! Use red/white capsules or watch the corridors carefully.',
+        '¡Un fantasma atrapó a Pac-Man! Usa las cápsulas rojas/blancas y cuida los pasillos.',
+        () => {
+          if (Game.lives <= 0) {
+            endGame();
+          } else {
+            Game.pacman = {
+              x: 9,
+              y: 15,
+              dx: 0,
+              dy: 0,
+              nextDx: 0,
+              nextDy: 0,
+              bufferedDx: 0,
+              bufferedDy: 0,
+              bufferTimer: 0,
+              mouthOpen: 0.25,
+              mouthDir: 1
+            };
+            Game.ghosts = createGhosts();
+          }
+        }
+      );
+    }
+
+    function endGame() {
+      stopLoop();
+      document.getElementById('gameScreen').classList.add('hidden');
+      document.getElementById('gameOverScreen').classList.remove('hidden');
+
+      document.getElementById('finalScore').textContent = Game.score;
+      document.getElementById('finalCorrectCount').textContent = `${Game.caughtCorrect}/${Game.totalAttempts}`;
+      document.getElementById('finalRound').textContent = Game.round;
+    }
+
+    function updateHUD() {
+      document.getElementById('hudScore').textContent = String(Game.score).padStart(4, '0');
+      document.getElementById('hudRound').textContent = Game.round;
+
+      const livesEl = document.getElementById('hudLives');
+      livesEl.innerHTML = '';
+      for (let i = 0; i < MAX_LIVES; i++) {
+        const heart = document.createElement('span');
+        heart.textContent = i < Game.lives ? '❤️' : '🖤';
+        heart.className = i < Game.lives ? '' : 'opacity-45';
+        livesEl.appendChild(heart);
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 4. PURE BLACK ARCADE CANVAS RENDERER (Walls, Dots, Capsules, Cherries,
+     *    Answer Orbs A-D, Ghosts & Pac-Man)
+     * =========================================================================
+     */
+    function renderMaze() {
+      const canvas = document.getElementById('mazeCanvas');
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const targetW = Math.round(rect.width * dpr);
+      const targetH = Math.round(rect.height * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      const tileW = rect.width / COLS;
+      const tileH = rect.height / ROWS;
+      const tile = Math.min(tileW, tileH);
+
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, rect.width, rect.height);
+
+      // Four circular corner hubs
+      const cornerHubs = [
+        [2.5, 2.5],
+        [COLS - 3.5, 2.5],
+        [2.5, 15.5],
+        [COLS - 3.5, 15.5]
+      ];
+      cornerHubs.forEach(([hc, hr]) => {
+        const hx = hc * tileW + tileW / 2;
+        const hy = hr * tileH + tileH / 2;
+        ctx.strokeStyle = '#383ee0';
+        ctx.lineWidth = Math.max(1.5, tile * 0.08);
+        ctx.beginPath();
+        ctx.arc(hx, hy, tile * 0.62, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#2428b8';
+        ctx.lineWidth = Math.max(1.2, tile * 0.05);
+        ctx.beginPath();
+        ctx.arc(hx, hy, tile * 0.34, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const val = Game.grid[r][c];
+          const x = c * tileW;
+          const y = r * tileH;
+
+          if (val === 1) {
+            ctx.fillStyle = '#14176b';
+            ctx.fillRect(x, y, tileW, tileH);
+            ctx.strokeStyle = '#383ee0';
+            ctx.lineWidth = Math.max(1.4, tile * 0.075);
+            const inset = Math.max(2, tile * 0.12);
+            ctx.strokeRect(x + inset, y + inset, tileW - inset * 2, tileH - inset * 2);
+          } else if (val === 2) {
+            ctx.fillStyle = '#e86c1a';
+            ctx.beginPath();
+            ctx.arc(x + tileW / 2, y + tileH / 2, Math.max(2.2, tile * 0.12), 0, Math.PI * 2);
+            ctx.fill();
+          } else if (val === 3) {
+            const cw = Math.max(9, tile * 0.56);
+            const ch = Math.max(5, tile * 0.28);
+            const cx = x + tileW / 2 - cw / 2;
+            const cy = y + tileH / 2 - ch / 2;
+            ctx.fillStyle = '#d92b2b';
+            ctx.fillRect(cx, cy, cw / 2, ch);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(cx + cw / 2, cy, cw / 2, ch);
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(cx, cy, cw, ch);
+          } else if (val === 4) {
+            const cx = x + tileW / 2;
+            const cy = y + tileH / 2;
+            const cr = Math.max(3.2, tile * 0.17);
+            ctx.strokeStyle = '#22b563';
+            ctx.lineWidth = Math.max(1.4, tile * 0.07);
+            ctx.beginPath();
+            ctx.moveTo(cx - cr * 0.9, cy + cr * 0.2);
+            ctx.quadraticCurveTo(cx, cy - cr * 2.2, cx + cr * 1.4, cy - cr * 1.7);
+            ctx.moveTo(cx + cr * 0.9, cy + cr * 0.4);
+            ctx.quadraticCurveTo(cx + cr * 0.5, cy - cr * 1.4, cx + cr * 1.4, cy - cr * 1.7);
+            ctx.stroke();
+
+            ctx.fillStyle = '#d92b2b';
+            ctx.beginPath();
+            ctx.arc(cx - cr * 0.95, cy + cr * 0.45, cr, 0, Math.PI * 2);
+            ctx.arc(cx + cr * 0.95, cy + cr * 0.65, cr, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+
+      // Draw Answer Orbs (A, B, C, D) inside the maze
+      const pulse = 1 + Math.sin(performance.now() * 0.008) * 0.1;
+      for (const orb of Game.answerOrbs) {
+        if (orb.collected) continue;
+        const ox = orb.x * tileW + tileW / 2;
+        const oy = orb.y * tileH + tileH / 2;
+        const or = tile * 0.43 * pulse;
+
+        ctx.fillStyle = orb.color;
+        ctx.beginPath();
+        ctx.arc(ox, oy, or, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(1.4, tile * 0.06);
+        ctx.stroke();
+
+        ctx.fillStyle = '#000000';
+        ctx.font = `bold ${Math.max(9, Math.round(tile * 0.46))}px "Press Start 2P", monospace`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(orb.letter, ox, oy + 1);
+      }
+
+      // Draw Ghosts
+      for (const g of Game.ghosts) {
+        const gx = g.x * tileW + tileW / 2;
+        const gy = g.y * tileH + tileH / 2;
+        const radius = tile * 0.4;
+
+        ctx.fillStyle = g.scared ? '#3b6ef5' : g.color;
+        ctx.beginPath();
+        ctx.arc(gx, gy - radius * 0.12, radius, Math.PI, 0);
+        ctx.lineTo(gx + radius, gy + radius * 0.85);
+        ctx.lineTo(gx + radius * 0.4, gy + radius * 0.55);
+        ctx.lineTo(gx, gy + radius * 0.85);
+        ctx.lineTo(gx - radius * 0.4, gy + radius * 0.55);
+        ctx.lineTo(gx - radius, gy + radius * 0.85);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(gx - radius * 0.34, gy - radius * 0.14, radius * 0.24, 0, Math.PI * 2);
+        ctx.arc(gx + radius * 0.34, gy - radius * 0.14, radius * 0.24, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#000000';
+        ctx.beginPath();
+        ctx.arc(gx - radius * 0.34 + g.dx * 1.4, gy - radius * 0.14 + g.dy * 1.4, radius * 0.12, 0, Math.PI * 2);
+        ctx.arc(gx + radius * 0.34 + g.dx * 1.4, gy - radius * 0.14 + g.dy * 1.4, radius * 0.12, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (!g.scared) {
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = Math.max(1.3, radius * 0.13);
+          ctx.beginPath();
+          ctx.moveTo(gx - radius * 0.58, gy - radius * 0.46);
+          ctx.lineTo(gx - radius * 0.12, gy - radius * 0.28);
+          ctx.moveTo(gx + radius * 0.58, gy - radius * 0.46);
+          ctx.lineTo(gx + radius * 0.12, gy - radius * 0.28);
+          ctx.stroke();
+        }
+      }
+
+      // Draw Yellow Pac-Man
+      const p = Game.pacman;
+      const px = p.x * tileW + tileW / 2;
+      const py = p.y * tileH + tileH / 2;
+      const pr = tile * 0.42;
+
+      let angle = 0;
+      if (p.dx === 1) angle = 0;
+      else if (p.dx === -1) angle = Math.PI;
+      else if (p.dy === 1) angle = Math.PI / 2;
+      else if (p.dy === -1) angle = -Math.PI / 2;
+
+      const mouth = p.mouthOpen * Math.PI;
+      ctx.fillStyle = '#ffd400';
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.arc(px, py, pr, angle + mouth, angle + Math.PI * 2 - mouth);
+      ctx.closePath();
+      ctx.fill();
+
+      const eyeOffsetX = p.dy !== 0 ? -pr * 0.32 : p.dx * pr * 0.08;
+      const eyeOffsetY = p.dx !== 0 ? -pr * 0.44 : p.dy * pr * 0.08;
+      ctx.fillStyle = '#000000';
+      ctx.beginPath();
+      ctx.arc(px + eyeOffsetX, py + eyeOffsetY, Math.max(1.6, pr * 0.15), 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    window.addEventListener('resize', renderMaze);
+  </script>
+</body>
+</html>
+```
+eof
+
+I have updated `pacman_continuous.html` with catch-the-answer maze orbs (**A, B, C, D**) for every sentence, a **5-life (5 ❤️)** system, **4 practice itineraries** (*Present Continuous*, *Past Continuous*, *Future Continuous*, and *Mixed Master Practice*), a Spanish meaning hint toggle, a full bilingual **Grammar Compendium**, and Web Audio arcade sound effects strictly in English and Spanish.
